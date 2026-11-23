@@ -118,22 +118,20 @@ settings (key → JSON value)
 
 ## Getting started
 
-**Prerequisites:** Node 20+, and either an Android device/emulator or an iPhone/simulator.
-Baki uses native modules (Skia, SQLite), so it runs in a **development build**, not Expo Go.
+**Prerequisites:** Node 22.13+ or 24.3+ (React Native 0.88's supported range), and an iPhone simulator or Android device.
 
 ```bash
 git clone https://github.com/pongpatapee/baki.git
 cd baki
 npm install
-
-# Local dev build (needs Xcode / Android Studio)
-npx expo run:ios        # or
-npx expo run:android
-
-# …or build in the cloud with EAS, install it, then:
-npm run build:dev
-npx expo start --dev-client
+npx expo start --go     # then press i (iOS simulator) or scan the QR code with Expo Go
 ```
+
+**Expo Go is the day-to-day dev loop.** Every native module Baki uses (SQLite, Skia, Reanimated, notifications for local timers) ships in Expo Go 58. The installed Expo Go must match the SDK (58); an older one shows *"Project is incompatible with this version of Expo Go"*. In Expo Go, Settings → App updates reads "Off in development".
+
+**Local native builds:**
+- **Android:** works locally (see [Installing on your phone](#installing-on-your-phone--shipping-updates) for the toolchain).
+- **iOS:** `npx expo run:ios` currently fails with Xcode 26.1 / Swift 6.2 (`expo-modules-jsi` data-race errors under Swift 6 language mode). Use Expo Go, or EAS cloud builds for iOS.
 
 ### Scripts
 
@@ -172,7 +170,17 @@ Baki ships to Android through the Play Console **internal testing** track (no re
 4. Add yourself under internal testing **Testers**, open the opt-in link on your phone, and install from the Play Store.
 5. Create a Google Cloud service account with the Google Play Android Developer API enabled, invite its email in Play Console (**Users and permissions**, Baki, *Release apps to testing tracks*), and save its JSON key as `credentials/play-service-account.json` (gitignored). After that, `npm run release:android` uploads automatically.
 
-**iOS:** needs an Apple Developer account. Use `eas build -p ios` then TestFlight; `npm run update` works for iOS builds too.
+**iOS:** needs an Apple Developer account. Use `eas build -p ios` then TestFlight, and add `--platform ios` to the update command once an iOS build exists.
+
+### How the release pieces fit together
+
+- **Package name** `com.wh1fty.baki` (`app.json`) is what Play uses to recognize an upload as Baki. It can never change.
+- **Signing:** EAS stores the upload keystore; `eas build --local` downloads it, so local and cloud builds are signed identically. Google re-signs with its own app signing key (Play App Signing). Every upload must use this same upload key, so always build through EAS, never plain Gradle. `npx eas-cli credentials` shows it.
+- **Version codes** are kept by EAS (`appVersionSource: remote`, `autoIncrement`); every build, local or cloud, takes the next one. Never set `versionCode` by hand.
+- **Uploading:** `eas submit` uses the service account key in `credentials/` to call the Google Play Android Developer API (it must be enabled in that Google Cloud project).
+- **OTA updates bypass Play entirely.** `npm run update` uploads the JS bundle to EAS Update on channel `production`; on launch the app asks `u.expo.dev` for the newest update with the same channel and runtime version, downloads it, and applies it on the next launch (or immediately via Settings → App updates → Check for updates).
+- **Updates are Android-only** (`--platform android`): exporting all platforms fails on the web build (`expo-sqlite`'s wasm worker). Don't remove `web` from `app.json` to fix that; it would change the fingerprint.
+- **Before publishing an update,** make sure the runtime still matches the installed build: `npx expo-updates runtimeversion:resolve --platform android`. Any change to `app.json`, config plugins, or native dependencies changes it; ship those with `npm run release:android`.
 
 ### Changing the schema
 

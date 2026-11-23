@@ -29,15 +29,20 @@ Run lint and typecheck before declaring any task done.
 - Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
 - Docs: https://docs.expo.dev/router/introduction.md
 
-## Building with EAS
+## Building and releasing
 
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
+Run EAS CLI as `npx eas-cli@latest <command>`. Docs: https://docs.expo.dev/eas/index.md
+
+- **Android release builds are local** (`npm run build:android:local`, or `npm run release:android` to build and submit to Play internal testing). EAS cloud builds on the free tier crash: the Gradle daemon is OOM-killed while compiling Skia/Reanimated/Worklets. Don't retry cloud builds without the `large` resource class (paid).
+- **OTA:** `npm run update` publishes JS to channel `production`, Android only (the web export fails on expo-sqlite's wasm).
+- **runtimeVersion is a fingerprint.** Changing `app.json`, config plugins, `fingerprint.config.js`, or any native dependency changes it, and installed builds then ignore OTA updates. Such changes need a new build (`npm run release:android`), never just `npm run update`. Check with `npx expo-updates runtimeversion:resolve --platform android`. Don't remove `web` from `app.json` platforms.
+- **Never commit** `credentials/` (Play service-account key) or `build/` / `dist/`.
+- Full explanation of signing, version codes and the Play/EAS wiring: README "How the release pieces fit together".
 
 ## Rules
 
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
+- Expo Go only includes its bundled native modules. Baki currently runs fully in Expo Go 58 (`npx expo start --go`); adding a library with native code that Expo Go lacks would require a development build. Local iOS builds currently fail (Xcode 26.1 / Swift 6.2 vs `expo-modules-jsi`).
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
 
 ## Baki project conventions
@@ -52,6 +57,9 @@ Baki is a personal, offline-first workout tracker (Hevy without social features)
   - Primary keys: `newId()` from `@/db/ids` (UUIDv7). Seeded exercises use stable `ex_*` slugs.
   - Every row has `createdAt`/`updatedAt`/`deletedAt` (UTC epoch ms). Always bump `updatedAt` on update. **Never hard-delete** — set `deletedAt`, and filter `isNull(deletedAt)` in reads.
   - Canonical units only in storage: kg, seconds, meters. Convert at the UI boundary with `@/domain/units`.
+  - **Transactions are synchronous.** drizzle's expo-sqlite `db.transaction()` callback must be sync and use `.run()` / `.get()` / `.all()`; an async callback commits before the awaited statements run. For bulk work use `inSyncTransaction` from `@/db/repositories/bulkTransaction`.
+  - **Seed exercises** (`src/db/seed/exercises.ts`): never change an `ex_*` id. Renaming the display name is fine (add it to the `RENAMED` allowlist in `__tests__/seedExercises.test.ts`). After any seed change bump `EXERCISE_SEED_VERSION`, and add new ids to `scripts/exercise-image-map.json` (free-exercise-db id or `null`; run `npm run images:exercises` if non-null).
   - Only `src/db/repositories/*` writes to the database. Screens call repository functions; reactive reads use `useLiveQuery` from `drizzle-orm/expo-sqlite` (it needs the query to be built from `db` in `@/db/client`).
+- **Pinned versions:** `victory-native` 42.0.1 with `@shopify/react-native-skia` 2.14.0 (the SDK 58 version). victory-native 43 needs the renamed `react-native-skia` package and causes a duplicate native Skia. Don't upgrade one without the other.
 - **Domain logic** (`src/domain`, `src/import`, `src/export`) is pure TypeScript with no React Native imports, and is unit-tested in `__tests__/` with Jest (`npm test`).
 - **Checks before declaring done:** `npm run typecheck` and `npm test` must pass.
