@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { showAlert } from '@/components/dialog';
 import { useActionSheet } from '@/components/routines/ActionSheet';
 import { RoutineExerciseEditor } from '@/components/routines/RoutineExerciseEditor';
-import { Button, EmptyState, Loading, Text, TextField } from '@/components/ui';
+import { Button, EmptyState, HeaderButton, Loading, TextField } from '@/components/ui';
 import { getExercisesByIds } from '@/db/repositories/exercises';
 import { detailToDraft, getRoutineDetail, saveRoutine } from '@/db/repositories/routines';
 import { newId } from '@/db/ids';
@@ -32,7 +33,6 @@ interface Loaded {
 }
 
 export default function RoutineEditScreen() {
-  const t = useTheme();
   const params = useLocalSearchParams<{ id?: string; folderId?: string }>();
   const routineId = typeof params.id === 'string' && params.id ? params.id : null;
   const folderId = typeof params.folderId === 'string' && params.folderId ? params.folderId : null;
@@ -62,11 +62,7 @@ export default function RoutineEditScreen() {
         <Stack.Screen
           options={{
             title: 'Edit Routine',
-            headerLeft: () => (
-              <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button">
-                <Text color={t.colors.primary}>Close</Text>
-              </Pressable>
-            ),
+            headerLeft: () => <HeaderButton title="Close" onPress={() => router.back()} />,
           }}
         />
         <EmptyState icon="alert-circle-outline" title="Routine not found" message="It may have been deleted." />
@@ -99,7 +95,7 @@ function RoutineEditor({
 
   const dirty = !draftsEqual(draft, initial);
   usePreventRemove(dirty && !finished, ({ repeat }) => {
-    Alert.alert('Discard changes?', 'You have unsaved changes to this routine.', [
+    showAlert('Discard changes?', 'You have unsaved changes to this routine.', [
       { text: 'Keep Editing', style: 'cancel' },
       { text: 'Discard', style: 'destructive', onPress: repeat },
     ]);
@@ -192,7 +188,7 @@ function RoutineEditor({
       await saveRoutine({ ...draft, exercises: normalizeSupersets(draft.exercises, newId) });
       setFinished(true);
     } catch (e) {
-      Alert.alert('Could not save routine', e instanceof Error ? e.message : String(e));
+      showAlert('Could not save routine', e instanceof Error ? e.message : String(e));
     } finally {
       setSaving(false);
     }
@@ -204,18 +200,8 @@ function RoutineEditor({
     <Stack.Screen
       options={{
         title: isNew ? 'New Routine' : 'Edit Routine',
-        headerLeft: () => (
-          <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button">
-            <Text color={t.colors.primary}>Cancel</Text>
-          </Pressable>
-        ),
-        headerRight: () => (
-          <Pressable onPress={save} disabled={saving} hitSlop={8} accessibilityRole="button">
-            <Text color={t.colors.primary} weight="700" style={{ opacity: saving ? 0.5 : 1 }}>
-              Save
-            </Text>
-          </Pressable>
-        ),
+        headerLeft: () => <HeaderButton title="Cancel" onPress={() => router.back()} />,
+        headerRight: () => <HeaderButton title="Save" variant="primary" onPress={save} loading={saving} />,
       }}
     />
   );

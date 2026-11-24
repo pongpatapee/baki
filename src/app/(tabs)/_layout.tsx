@@ -22,7 +22,7 @@ export default function TabLayout() {
         screenOptions={{
           headerStyle: { backgroundColor: t.colors.background },
           headerTintColor: t.colors.text,
-          headerTitleStyle: { fontWeight: '700', fontSize: 20 },
+          headerTitleStyle: { fontWeight: t.font.titleWeight, fontSize: 20 },
           headerShadowVisible: false,
           headerTitleAlign: 'left',
           sceneStyle: { backgroundColor: t.colors.background },

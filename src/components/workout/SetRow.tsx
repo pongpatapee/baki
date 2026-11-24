@@ -9,6 +9,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type KeyboardTypeOptions } from 'react-native';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
+import { DurationCell } from '@/components/DurationCell';
 import { SetTypeBadge } from '@/components/SetTypeBadge';
 import { Text } from '@/components/ui';
 import type { WorkoutSetRow } from '@/db/schema';
@@ -190,8 +191,8 @@ function SetRowImpl(p: SetRowProps) {
           accessibilityLabel="Delete set"
           style={{ width: 84, backgroundColor: t.colors.danger, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Ionicons name="trash-outline" size={20} color="#FFFFFF" />
-          <Text variant="caption" weight="700" color="#FFFFFF">
+          <Ionicons name="trash-outline" size={20} color={t.colors.onDanger} />
+          <Text variant="caption" weight="700" color={t.colors.onDanger}>
             Delete
           </Text>
         </Pressable>
@@ -213,7 +214,25 @@ function SetRowImpl(p: SetRowProps) {
           </Text>
         </Pressable>
 
-        {columns.map((c) => (
+        {columns.map((c) =>
+          c === 'duration' ? (
+            <DurationCell
+              key={c}
+              value={set.durationS}
+              placeholder={p.previous?.durationS}
+              onChange={(seconds) => {
+                setTexts((prev) => ({ ...prev, [c]: toText(c, seconds, wu, du) }));
+                p.onChangeValues(set.id, { durationS: seconds });
+              }}
+              accessibilityLabel="duration"
+              style={{
+                width,
+                marginHorizontal: 3,
+                borderRadius: t.radius.sm,
+                backgroundColor: completed ? 'transparent' : t.colors.surfaceAlt,
+              }}
+            />
+          ) : (
           <TextInput
             key={c}
             value={texts[c] ?? ''}
@@ -242,7 +261,8 @@ function SetRowImpl(p: SetRowProps) {
               backgroundColor: completed ? 'transparent' : t.colors.surfaceAlt,
             }}
           />
-        ))}
+          ),
+        )}
 
         <Pressable
           onPress={toggle}
@@ -262,7 +282,7 @@ function SetRowImpl(p: SetRowProps) {
             },
           ]}
         >
-          <Ionicons name="checkmark" size={20} color={completed ? '#FFFFFF' : t.colors.textFaint} />
+          <Ionicons name="checkmark" size={20} color={completed ? t.colors.onSuccess : t.colors.textFaint} />
         </Pressable>
       </View>
     </Swipeable>

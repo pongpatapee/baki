@@ -1,8 +1,9 @@
 /** Finished workout detail: stats, exercises with all sets, PR badges; menu with edit/repeat/delete. */
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
+import { showAlert } from '@/components/dialog';
 import { formatWorkoutDate } from '@/components/history/format';
 import { ExerciseSetList } from '@/components/history/WorkoutSections';
 import { usePrompt } from '@/components/routines/PromptModal';
@@ -55,8 +56,8 @@ export default function WorkoutDetailScreen() {
               confirmLabel: 'Save',
               onSubmit: (name) => {
                 saveWorkoutAsRoutine(workout.id, name)
-                  .then(() => Alert.alert('Routine saved', `"${name}" was added to your routines.`))
-                  .catch((e: unknown) => Alert.alert('Could not save routine', String(e)));
+                  .then(() => showAlert('Routine saved', `"${name}" was added to your routines.`))
+                  .catch((e: unknown) => showAlert('Could not save routine', String(e)));
               },
             }),
         },
@@ -72,14 +73,14 @@ export default function WorkoutDetailScreen() {
           icon: 'trash-outline',
           destructive: true,
           onPress: () =>
-            Alert.alert('Delete workout?', 'This workout will be removed from your history.', [
+            showAlert('Delete workout?', 'This workout will be removed from your history.', [
               { text: 'Cancel', style: 'cancel' },
               {
                 text: 'Delete',
                 style: 'destructive',
                 onPress: () => {
                   router.back();
-                  deleteWorkout(workout.id).catch((e: unknown) => Alert.alert('Could not delete', String(e)));
+                  deleteWorkout(workout.id).catch((e: unknown) => showAlert('Could not delete', String(e)));
                 },
               },
             ]),

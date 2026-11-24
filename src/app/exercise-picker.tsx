@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router, Stack } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -8,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExerciseFilterBar } from '@/components/exercises/ExerciseFilterBar';
 import { ExerciseListRow } from '@/components/exercises/ExerciseListRow';
 import { useExerciseLibrary } from '@/components/exercises/useExerciseLibrary';
+import { useKeyboardOverlap } from '@/components/useKeyboardOverlap';
 import { Button, Divider, EmptyState, Loading, Text } from '@/components/ui';
 import type { ExerciseRow } from '@/db/schema';
 import { cancelPick, resolvePick, useExercisePicker } from '@/stores/exercisePicker';
@@ -16,6 +16,9 @@ import { useTheme } from '@/theme/AppProviders';
 export default function ExercisePickerScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  // While the keyboard is open the content ends at its top edge, so the bottom safe area no longer applies.
+  const keyboardOverlap = useKeyboardOverlap();
+  const bottomInset = keyboardOverlap > 0 ? 0 : insets.bottom;
   // Options are captured once: they belong to the pick request that opened this modal.
   const [options] = useState(() => useExercisePicker.getState().options);
   const multiple = !!options.multiple;
@@ -90,7 +93,7 @@ export default function ExercisePickerScreen() {
       : `Add ${n} ${n === 1 ? 'exercise' : 'exercises'}`;
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.colors.background }}>
+    <View style={{ flex: 1, backgroundColor: t.colors.background, paddingBottom: keyboardOverlap }}>
       <Stack.Screen
         options={{
           title,
@@ -124,50 +127,18 @@ export default function ExercisePickerScreen() {
             keyboardDismissMode="on-drag"
             initialNumToRender={20}
             ItemSeparatorComponent={() => <Divider style={{ marginLeft: t.spacing(4) + 40 + t.spacing(3) }} />}
-            ListHeaderComponent={
-              <Pressable
-                onPress={createCustom}
-                style={({ pressed }) => ({
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: t.spacing(3),
-                  paddingHorizontal: t.spacing(4),
-                  paddingVertical: t.spacing(3),
-                  opacity: pressed ? 0.6 : 1,
-                })}
-              >
-                <View
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 20,
-                    backgroundColor: t.colors.primaryMuted,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Ionicons name="add" size={22} color={t.colors.primary} />
-                </View>
-                <Text color={t.colors.primary} weight="600">
-                  {lib.query.trim() ? `Create "${lib.query.trim()}"` : 'Create custom exercise'}
-                </Text>
-              </Pressable>
-            }
             ListEmptyComponent={
               <EmptyState icon="search-outline" title="No exercises found" message="Try a different search or clear the filters." />
             }
-            contentContainerStyle={{ paddingBottom: multiple ? 100 + insets.bottom : insets.bottom + t.spacing(6) }}
+            style={{ flex: 1 }}
+            contentContainerStyle={{ paddingBottom: multiple ? t.spacing(3) : bottomInset + t.spacing(6) }}
           />
           {multiple ? (
             <View
               style={{
-                position: 'absolute',
-                left: 0,
-                right: 0,
-                bottom: 0,
                 paddingHorizontal: t.spacing(4),
                 paddingTop: t.spacing(3),
-                paddingBottom: insets.bottom + t.spacing(3),
+                paddingBottom: bottomInset + t.spacing(3),
                 backgroundColor: t.colors.background,
                 borderTopWidth: 1,
                 borderTopColor: t.colors.border,

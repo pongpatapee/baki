@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { showAlert } from '@/components/dialog';
 import { SetTypeBadge } from '@/components/SetTypeBadge';
 import { useActionSheet } from '@/components/routines/ActionSheet';
 import { describeTargets } from '@/components/routines/setColumns';
@@ -58,7 +59,7 @@ export default function RoutineDetailScreen() {
           icon: 'trash-outline',
           destructive: true,
           onPress: () =>
-            Alert.alert(`Delete "${detail?.routine.name}"?`, 'Workouts you logged from it are kept.', [
+            showAlert(`Delete "${detail?.routine.name}"?`, 'Workouts you logged from it are kept.', [
               { text: 'Cancel', style: 'cancel' },
               {
                 text: 'Delete',
@@ -164,7 +165,7 @@ export default function RoutineDetailScreen() {
                   <Row gap={3}>
                     <ExerciseAvatar name={e.exercise.name} exerciseId={e.exerciseId} size={36} />
                     <View style={{ flex: 1 }}>
-                      <Text weight="600" color={t.colors.primary}>
+                      <Text weight="600" color={t.colors.link}>
                         {e.exercise.name}
                       </Text>
                       <Text variant="caption" muted>

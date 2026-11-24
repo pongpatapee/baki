@@ -211,7 +211,7 @@ export default function StatsTab() {
               <ListItem
                 title={lookup.data?.get(r.exerciseId)?.name ?? 'Exercise'}
                 subtitle={`${PR_KIND_LABELS[r.kind]} · ${longDate(r.achievedAt)}`}
-                left={<Ionicons name="trophy" size={20} color={t.colors.warning} />}
+                left={<Ionicons name="trophy" size={20} color={t.colors.pr} />}
                 right={<Text weight="700">{formatPrValue(r.kind, r.value, units)}</Text>}
                 onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: r.exerciseId } })}
               />

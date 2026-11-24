@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { DialogHost } from '@/components/dialog';
 import { Loading, Text } from '@/components/ui';
 import { db } from '@/db/client';
 import migrations from '@/db/migrations';
@@ -46,7 +47,7 @@ function RootStack() {
         screenOptions={{
           headerStyle: { backgroundColor: t.colors.background },
           headerTintColor: t.colors.text,
-          headerTitleStyle: { fontWeight: '600' },
+          headerTitleStyle: { fontWeight: t.font.headingWeight },
           headerShadowVisible: false,
           contentStyle: { backgroundColor: t.colors.background },
           headerBackButtonDisplayMode: 'minimal',
@@ -55,13 +56,17 @@ function RootStack() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="workout/active" options={{ presentation: 'fullScreenModal', headerShown: false }} />
         <Stack.Screen name="exercise-picker" options={{ presentation: 'modal', title: 'Select Exercises' }} />
-        <Stack.Screen name="exercise/edit" options={{ presentation: 'modal', title: 'Exercise' }} />
+        <Stack.Screen name="exercise/edit" options={{ presentation: 'modal', title: 'Exercise', headerTitleAlign: 'center' }} />
         <Stack.Screen
           name="workout/summary/[id]"
           options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false }}
         />
-        <Stack.Screen name="routine/edit" options={{ presentation: 'fullScreenModal', title: 'Routine' }} />
+        <Stack.Screen
+          name="routine/edit"
+          options={{ presentation: 'fullScreenModal', title: 'Routine', headerTitleAlign: 'center' }}
+        />
       </Stack>
+      <DialogHost />
     </>
   );
 }

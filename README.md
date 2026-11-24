@@ -138,6 +138,7 @@ npx expo start --go     # then press i (iOS simulator) or scan the QR code with 
 | Command | What it does |
 |---|---|
 | `npm start` | Start the Metro dev server |
+| `npm run start:usb` | Dev server for a USB-connected Android phone in Expo Go: press `a` to open it (works when Wi‑Fi blocks phone↔Mac traffic; needs USB debugging) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm test` | Jest unit tests (domain, import/export, PRs, stats) |
 | `npm run db:generate` | Generate a migration after editing `src/db/schema.ts` |

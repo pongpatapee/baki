@@ -1,5 +1,5 @@
 import { filterExercises, normalizeText, scoreMatch, sortByName, tokenize } from '@/domain/exerciseSearch';
-import type { Equipment, MuscleGroup } from '@/domain/types';
+import { MUSCLE_GROUP_SECTIONS, MUSCLE_GROUPS, type Equipment, type MuscleGroup } from '@/domain/types';
 
 function ex(name: string, equipment: Equipment, primaryMuscle: MuscleGroup, secondaryMuscles: MuscleGroup[] = []) {
   return { name, equipment, primaryMuscle, secondaryMuscles };
@@ -82,5 +82,13 @@ describe('filterExercises', () => {
   });
   it('returns everything alphabetically with no filters', () => {
     expect(names(filterExercises(LIST, {}))).toEqual(names(sortByName(LIST)));
+  });
+});
+
+describe('MUSCLE_GROUP_SECTIONS', () => {
+  it('lists every muscle group exactly once', () => {
+    const listed = MUSCLE_GROUP_SECTIONS.flatMap((s) => s.groups);
+    expect([...listed].sort()).toEqual([...MUSCLE_GROUPS].sort());
+    expect(new Set(listed).size).toBe(listed.length);
   });
 });

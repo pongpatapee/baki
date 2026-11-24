@@ -3,7 +3,6 @@ import {
   columnHeader,
   dayKey,
   fillMissing,
-  formatHoursMinutes,
   formatLocalDateTime,
   formatRest,
   formatSetCompact,
@@ -11,7 +10,6 @@ import {
   isSetLoggable,
   matchPreviousSets,
   monthGrid,
-  parseHoursMinutes,
   parseLocalDateTime,
   parseTimerInput,
   remainingSeconds,
@@ -198,12 +196,6 @@ describe('date/time editing', () => {
     expect(parseLocalDateTime('2026-11-18 07:05')).toBe(ts);
     expect(parseLocalDateTime('2026-02-30 07:05')).toBeNull();
     expect(parseLocalDateTime('nope')).toBeNull();
-  });
-  it('parses durations as h:mm or minutes', () => {
-    expect(formatHoursMinutes(4500)).toBe('1:15');
-    expect(parseHoursMinutes('1:15')).toBe(4500);
-    expect(parseHoursMinutes('75')).toBe(4500);
-    expect(parseHoursMinutes('1:75')).toBeNull();
   });
   it('formats rest and remaining time', () => {
     expect(formatRest(90)).toBe('1m 30s');

@@ -64,7 +64,7 @@ export function ActionSheet({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} onDismiss={flush}>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable
-          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.5)' }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: t.colors.overlay }]}
           onPress={onClose}
           accessibilityLabel="Close"
         />

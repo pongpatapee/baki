@@ -57,7 +57,7 @@ export function ExerciseHistory({ sets, units, prSetIds }: { sets: readonly Stat
                     {label}
                   </Text>
                   <Text style={{ flex: 1 }}>{formatSetSummary(set, units)}</Text>
-                  {prSetIds.has(set.setId) ? <Badge label="PR" color={t.colors.warning} /> : null}
+                  {prSetIds.has(set.setId) ? <Badge label="PR" color={t.colors.pr} /> : null}
                   {e1rm != null && !isWarm ? (
                     <Text variant="caption" faint>
                       1RM {formatWeight(e1rm, units.weightUnit)}

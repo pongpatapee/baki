@@ -74,6 +74,51 @@ export function formatElapsed(totalSeconds: number): string {
   return `${s}s`;
 }
 
+export type DurationUnit = 'h' | 'm' | 's';
+
+const DURATION_UNIT_SECONDS: Record<DurationUnit, number> = { h: 3600, m: 60, s: 1 };
+const DURATION_UNIT_MAX: Record<DurationUnit, number> = { h: 23, m: 59, s: 59 };
+
+/** Largest value each wheel column offers (h 0-23, m and s 0-59). */
+export function durationUnitMax(unit: DurationUnit): number {
+  return DURATION_UNIT_MAX[unit];
+}
+
+/**
+ * Splits seconds across the given units, largest first. The largest unit absorbs overflow (capped
+ * at its wheel maximum) and anything smaller than the smallest unit is dropped:
+ * 3725 over h/m/s -> 1h 2m 5s; 3725 over m/s -> 62m 5s (capped to 59m); 95 over h/m -> 0h 1m.
+ */
+export function splitDuration(totalSeconds: number, units: DurationUnit[]): Record<DurationUnit, number> {
+  const out: Record<DurationUnit, number> = { h: 0, m: 0, s: 0 };
+  let rest = Math.max(0, Math.round(totalSeconds));
+  const ordered = (['h', 'm', 's'] as const).filter((u) => units.includes(u));
+  ordered.forEach((u, i) => {
+    const size = DURATION_UNIT_SECONDS[u];
+    const v = Math.floor(rest / size);
+    out[u] = i === 0 ? Math.min(v, DURATION_UNIT_MAX[u]) : v;
+    rest -= v * size;
+  });
+  return out;
+}
+
+/** Inverse of `splitDuration`. */
+export function joinDuration(parts: Partial<Record<DurationUnit, number>>): number {
+  return (parts.h ?? 0) * 3600 + (parts.m ?? 0) * 60 + (parts.s ?? 0);
+}
+
+/** Duration with explicit units: 45 -> "45s", 90 -> "1m 30s", 120 -> "2m", 3725 -> "1h 2m 5s", 3600 -> "1h 0m". */
+export function formatDurationLabel(totalSeconds: number | null | undefined): string {
+  if (totalSeconds == null) return '-';
+  const s = Math.max(0, Math.round(totalSeconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  if (h > 0) return sec ? `${h}h ${m}m ${sec}s` : `${h}h ${m}m`;
+  if (m > 0) return sec ? `${m}m ${sec}s` : `${m}m`;
+  return `${sec}s`;
+}
+
 /** Parses "1:30", "90", "1:02:05" into seconds. Returns null for empty/invalid input. */
 export function parseDuration(input: string): number | null {
   const t = input.trim();

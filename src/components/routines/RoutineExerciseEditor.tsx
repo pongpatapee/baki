@@ -19,6 +19,8 @@ import type { DistanceUnit, WeightUnit } from '@/domain/types';
 import { useTheme } from '@/theme/AppProviders';
 
 import type { SheetRequest } from './ActionSheet';
+import { DurationCell } from '@/components/DurationCell';
+
 import { NumberCell } from './NumberCell';
 import { setColumns } from './setColumns';
 
@@ -171,7 +173,17 @@ export const RoutineExerciseEditor = memo(function RoutineExerciseEditor(p: Rout
                   }
                 />
               </View>
-              {cols.map((c) => (
+              {cols.map((c) =>
+                c.key === 'targetDurationS' ? (
+                  <DurationCell
+                    key={c.key}
+                    title="Target time"
+                    value={s.targetDurationS}
+                    onChange={(v) => updateSet(s.id, { targetDurationS: v })}
+                    accessibilityLabel={`Set ${i + 1} ${c.label}`}
+                    style={{ flex: 1, minWidth: 0 }}
+                  />
+                ) : (
                 <NumberCell
                   key={c.key}
                   value={s[c.key]}
@@ -182,7 +194,8 @@ export const RoutineExerciseEditor = memo(function RoutineExerciseEditor(p: Rout
                   accessibilityLabel={`Set ${i + 1} ${c.label}`}
                   onChange={(v) => updateSet(s.id, { [c.key]: v })}
                 />
-              ))}
+                ),
+              )}
               <IconButton
                 icon="close"
                 size={18}

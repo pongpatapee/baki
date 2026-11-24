@@ -63,7 +63,7 @@ function ExerciseCardImpl(p: ExerciseCardProps) {
             onPress={() => router.push(`/exercise/${ex.exerciseId}`)}
             accessibilityRole="link"
           >
-            <Text weight="700" color={t.colors.primary} numberOfLines={2}>
+            <Text weight="700" color={t.colors.link} numberOfLines={2}>
               {ex.exerciseName}
             </Text>
             {p.supersetColor ? (

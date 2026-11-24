@@ -5,8 +5,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 
+import { showAlert } from '@/components/dialog';
 import { setTypeColor } from '@/components/SetTypeBadge';
 import { Button, IconButton, Text } from '@/components/ui';
 import {
@@ -37,7 +38,7 @@ import { setsOf, type WorkoutData } from './useWorkoutData';
 const RPE_VALUES = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 
 function reportError(e: unknown) {
-  Alert.alert('Something went wrong', e instanceof Error ? e.message : String(e));
+  showAlert('Something went wrong', e instanceof Error ? e.message : String(e));
 }
 
 export function WorkoutEditor({
@@ -182,7 +183,7 @@ export function WorkoutEditor({
           icon: 'trash-outline',
           destructive: true,
           onPress: () =>
-            Alert.alert('Remove exercise?', `${menuExercise.exerciseName} and its sets will be removed.`, [
+            showAlert('Remove exercise?', `${menuExercise.exerciseName} and its sets will be removed.`, [
               { text: 'Cancel', style: 'cancel' },
               {
                 text: 'Remove',

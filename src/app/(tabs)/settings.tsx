@@ -7,10 +7,11 @@ import { ScrollView, Switch, View } from 'react-native';
 import { AppUpdateSection } from '@/components/settings/AppUpdateSection';
 import { DataSection } from '@/components/settings/DataSection';
 import { PlateSettings } from '@/components/settings/PlateSettings';
+import { ThemeStylePicker } from '@/components/settings/ThemeStylePicker';
 import { Card, Chip, Divider, ListItem, Row, Screen, SectionHeader, Segmented, Text } from '@/components/ui';
 import { setSetting, type ThemePreference } from '@/db/repositories/settings';
 import type { DistanceUnit, WeightUnit } from '@/domain/types';
-import { formatDuration } from '@/domain/units';
+import { formatDurationLabel } from '@/domain/units';
 import { useSettings, useTheme } from '@/theme/AppProviders';
 
 const REPO_URL = 'https://github.com/pongpatapee/baki';
@@ -58,7 +59,7 @@ export default function SettingsTab() {
           {REST_OPTIONS.map((sec) => (
             <Chip
               key={sec}
-              label={sec === 0 ? 'Off' : formatDuration(sec)}
+              label={sec === 0 ? 'Off' : formatDurationLabel(sec)}
               selected={s.defaultRestSeconds === sec}
               onPress={() => setSetting('defaultRestSeconds', sec)}
             />
@@ -77,7 +78,7 @@ export default function SettingsTab() {
       </Card>
 
       <SectionHeader title="Appearance" />
-      <Card>
+      <Card style={{ gap: t.spacing(4) }}>
         <Segmented<ThemePreference>
           options={[
             { value: 'system', label: 'System' },
@@ -87,6 +88,7 @@ export default function SettingsTab() {
           value={s.theme}
           onChange={(v) => setSetting('theme', v)}
         />
+        <ThemeStylePicker />
       </Card>
 
       <SectionHeader title="Plate calculator" />

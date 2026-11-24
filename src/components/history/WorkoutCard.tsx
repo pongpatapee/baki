@@ -31,7 +31,7 @@ function WorkoutCardImpl({ item, weightUnit }: { item: WorkoutListItem; weightUn
         <Meta icon="time-outline" label={formatElapsed(item.durationS)} />
         <Meta icon="barbell-outline" label={formatVolume(item.volumeKg, weightUnit)} />
         {item.prCount > 0 ? (
-          <Meta icon="trophy" label={`${item.prCount} ${item.prCount === 1 ? 'PR' : 'PRs'}`} color={t.colors.warning} />
+          <Meta icon="trophy" label={`${item.prCount} ${item.prCount === 1 ? 'PR' : 'PRs'}`} color={t.colors.pr} />
         ) : null}
       </Row>
       <View style={{ gap: 4 }}>

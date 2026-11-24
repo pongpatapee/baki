@@ -2,8 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
+import { showAlert } from '@/components/dialog';
 import { afterSheet, useActionSheet, type SheetOption } from '@/components/routines/ActionSheet';
 import { usePrompt } from '@/components/routines/PromptModal';
 import { RoutineCard } from '@/components/routines/RoutineCard';
@@ -141,7 +142,7 @@ export default function WorkoutTab() {
             icon: 'trash-outline',
             destructive: true,
             onPress: () =>
-              Alert.alert(`Delete "${routine.name}"?`, 'Workouts you logged from this routine are kept.', [
+              showAlert(`Delete "${routine.name}"?`, 'Workouts you logged from this routine are kept.', [
                 { text: 'Cancel', style: 'cancel' },
                 { text: 'Delete', style: 'destructive', onPress: () => void deleteRoutine(routine.id) },
               ]),
@@ -179,7 +180,7 @@ export default function WorkoutTab() {
           icon: 'trash-outline',
           destructive: true,
           onPress: () =>
-            Alert.alert(
+            showAlert(
               `Delete "${folder.name}"?`,
               count > 0
                 ? `The ${count} ${count === 1 ? 'routine' : 'routines'} inside will be kept and moved out of the folder.`

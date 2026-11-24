@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 
 import type { DistanceUnit, WeightUnit } from '@/domain/types';
+import type { ThemeStyle } from '@/theme/tokens';
 
 import { db, type DbOrTx } from '../client';
 import { now } from '../ids';
@@ -14,6 +15,8 @@ export interface Settings {
   /** Default rest timer for exercises without their own rest time. 0 = off. */
   defaultRestSeconds: number;
   theme: ThemePreference;
+  /** Visual style (palette, shapes, type). Validated when the theme is resolved. */
+  themeStyle: ThemeStyle;
   /** Keep the screen awake during an active workout. */
   keepAwake: boolean;
   /** Barbell weight used by the plate calculator. */
@@ -29,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
   distanceUnit: 'km',
   defaultRestSeconds: 90,
   theme: 'system',
+  themeStyle: 'slate',
   keepAwake: true,
   barWeightKg: 20,
   availablePlatesKg: [25, 20, 15, 10, 5, 2.5, 1.25],

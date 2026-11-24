@@ -66,7 +66,7 @@ export function ExerciseDemo({ exerciseId }: { exerciseId: string }) {
         aspectRatio: ASPECT,
         borderRadius: t.radius.lg,
         overflow: 'hidden',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: t.colors.imageBackdrop,
       }}
     >
       <Image source={start} style={{ position: 'absolute', inset: 0 }} contentFit="cover" />

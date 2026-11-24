@@ -4,15 +4,17 @@
  */
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Keyboard, View } from 'react-native';
+import { Keyboard, View } from 'react-native';
 
-import { Button, EmptyState, Loading, Row, TextField } from '@/components/ui';
+import { showAlert } from '@/components/dialog';
+import { DurationCell } from '@/components/DurationCell';
+import { Button, EmptyState, Loading, Row, Text, TextField } from '@/components/ui';
 import { usePreviousSets, useWorkoutData } from '@/components/workout/useWorkoutData';
 import { WorkoutEditor } from '@/components/workout/WorkoutEditor';
 import { NotesField, TitleField } from '@/components/workout/WorkoutFields';
 import { deleteWorkout, finalizeEditedWorkout, updateWorkout } from '@/db/repositories/workouts';
 import type { WorkoutRow } from '@/db/schema';
-import { formatHoursMinutes, formatLocalDateTime, parseHoursMinutes, parseLocalDateTime } from '@/domain/workout';
+import { formatLocalDateTime, parseLocalDateTime } from '@/domain/workout';
 import { useTheme } from '@/theme/AppProviders';
 
 export default function EditWorkoutScreen() {
@@ -42,7 +44,7 @@ export default function EditWorkoutScreen() {
       router.back();
       return;
     }
-    Alert.alert('No completed sets', 'Check off at least one set, or delete this workout.', [
+    showAlert('No completed sets', 'Check off at least one set, or delete this workout.', [
       { text: 'Keep Editing', style: 'cancel' },
       {
         text: 'Delete Workout',
@@ -96,9 +98,7 @@ function TimeFields({ workout }: { workout: WorkoutRow }) {
   const t = useTheme();
   const durationS = Math.max(0, Math.round(((workout.endedAt ?? workout.startedAt) - workout.startedAt) / 1000));
   const [start, setStart] = useState(formatLocalDateTime(workout.startedAt));
-  const [duration, setDuration] = useState(formatHoursMinutes(durationS));
   const [startError, setStartError] = useState<string | null>(null);
-  const [durationError, setDurationError] = useState<string | null>(null);
 
   const commitStart = () => {
     const ts = parseLocalDateTime(start);
@@ -109,14 +109,9 @@ function TimeFields({ workout }: { workout: WorkoutRow }) {
     setStartError(null);
     if (ts !== workout.startedAt) void updateWorkout(workout.id, { startedAt: ts, endedAt: ts + durationS * 1000 });
   };
-  const commitDuration = () => {
-    const s = parseHoursMinutes(duration);
-    if (s == null || s <= 0) {
-      setDurationError('Use h:mm');
-      return;
-    }
-    setDurationError(null);
-    if (s !== durationS) void updateWorkout(workout.id, { endedAt: workout.startedAt + s * 1000 });
+  const commitDuration = (s: number | null) => {
+    if (s == null || s === durationS) return;
+    void updateWorkout(workout.id, { endedAt: workout.startedAt + s * 1000 });
   };
 
   return (
@@ -131,18 +126,18 @@ function TimeFields({ workout }: { workout: WorkoutRow }) {
         keyboardType="numbers-and-punctuation"
         containerStyle={{ flex: 3 }}
       />
-      <TextField
-        label="Duration"
-        value={duration}
-        onChangeText={setDuration}
-        onEndEditing={commitDuration}
-        error={durationError}
-        keyboardType="numbers-and-punctuation"
-        containerStyle={{ flex: 2 }}
-        style={{ fontVariant: ['tabular-nums'] }}
-        placeholder="h:mm"
-        placeholderTextColor={t.colors.textFaint}
-      />
+      <View style={{ flex: 2, gap: t.spacing(1.5) }}>
+        <Text variant="label" muted>
+          Duration
+        </Text>
+        <DurationCell
+          title="Workout duration"
+          units={['h', 'm']}
+          value={durationS}
+          onChange={commitDuration}
+          style={{ minHeight: 44, borderRadius: t.radius.md, alignItems: 'flex-start', paddingHorizontal: t.spacing(3) }}
+        />
+      </View>
     </Row>
   );
 }

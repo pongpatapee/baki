@@ -44,9 +44,9 @@ export interface TextProps extends RNTextProps {
 export function Text({ variant = 'body', muted, faint, color, weight, align, style, ...rest }: TextProps) {
   const t = useTheme();
   const v: Record<TextVariant, TextStyle> = {
-    display: { fontSize: t.font.size.display, fontWeight: t.font.weight.heavy, letterSpacing: -0.5 },
-    title: { fontSize: t.font.size.xxl, fontWeight: t.font.weight.bold, letterSpacing: -0.3 },
-    heading: { fontSize: t.font.size.lg, fontWeight: t.font.weight.semibold },
+    display: { fontSize: t.font.size.display, fontWeight: t.font.titleWeight, letterSpacing: -0.5 },
+    title: { fontSize: t.font.size.xxl, fontWeight: t.font.titleWeight, letterSpacing: -0.3 },
+    heading: { fontSize: t.font.size.lg, fontWeight: t.font.headingWeight },
     body: { fontSize: t.font.size.md },
     label: { fontSize: t.font.size.sm, fontWeight: t.font.weight.medium },
     caption: { fontSize: t.font.size.xs },
@@ -188,8 +188,9 @@ export function Card({
     backgroundColor: t.colors.surface,
     borderRadius: t.radius.lg,
     padding: t.spacing(4),
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: t.card.border ? StyleSheet.hairlineWidth : 0,
     borderColor: t.colors.border,
+    boxShadow: t.card.shadow,
   };
   if (!onPress && !onLongPress) return <View style={[cardStyle, style]}>{children}</View>;
   return (
@@ -207,7 +208,15 @@ export function SectionHeader({ title, action }: { title: string; action?: React
   const t = useTheme();
   return (
     <Row justify="space-between" style={{ marginTop: t.spacing(5), marginBottom: t.spacing(2) }}>
-      <Text variant="label" muted style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
+      <Text
+        variant="label"
+        muted
+        weight={t.font.weight.semibold}
+        style={{
+          textTransform: t.font.sectionLabel.uppercase ? 'uppercase' : 'none',
+          letterSpacing: t.font.sectionLabel.letterSpacing,
+        }}
+      >
         {title}
       </Text>
       {action}
@@ -217,7 +226,7 @@ export function SectionHeader({ title, action }: { title: string; action?: React
 
 // ---------- Buttons ----------
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success';
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'destructive' | 'success';
 
 export interface ButtonProps extends Omit<PressableProps, 'style' | 'children'> {
   title: string;
@@ -245,7 +254,8 @@ export function Button({
     primary: t.colors.primary,
     secondary: t.colors.surfaceAlt,
     ghost: 'transparent',
-    danger: t.colors.primaryMuted,
+    danger: t.colors.dangerMuted,
+    destructive: t.colors.danger,
     success: t.colors.success,
   };
   const fg: Record<ButtonVariant, string> = {
@@ -253,7 +263,8 @@ export function Button({
     secondary: t.colors.text,
     ghost: t.colors.primary,
     danger: t.colors.danger,
-    success: '#FFFFFF',
+    destructive: t.colors.onDanger,
+    success: t.colors.onSuccess,
   };
   const pad = { sm: [6, 12], md: [11, 16], lg: [15, 20] }[size];
   const fontSize = { sm: t.font.size.sm, md: t.font.size.md, lg: t.font.size.lg }[size];
@@ -266,7 +277,7 @@ export function Button({
           backgroundColor: bg[variant],
           paddingVertical: pad[0],
           paddingHorizontal: pad[1],
-          borderRadius: t.radius.md,
+          borderRadius: t.radius.button,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
@@ -286,6 +297,46 @@ export function Button({
           <Text style={{ color: fg[variant], fontSize, fontWeight: t.font.weight.semibold }}>{title}</Text>
         </>
       )}
+    </Pressable>
+  );
+}
+
+/**
+ * Text action for a navigation header (Cancel, Save, Close). Has its own padding so it never sits
+ * flush against the title or the screen edge. `primary` renders a small filled button.
+ */
+export function HeaderButton({
+  title,
+  onPress,
+  variant = 'plain',
+  disabled,
+  loading,
+}: {
+  title: string;
+  onPress: () => void;
+  variant?: 'plain' | 'primary';
+  disabled?: boolean;
+  loading?: boolean;
+}) {
+  const t = useTheme();
+  if (variant === 'primary') {
+    return <Button title={title} size="sm" onPress={onPress} disabled={disabled} loading={loading} style={{ minWidth: 64 }} />;
+  }
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled || loading}
+      hitSlop={8}
+      accessibilityRole="button"
+      style={({ pressed }) => ({
+        paddingHorizontal: t.spacing(2),
+        paddingVertical: t.spacing(1.5),
+        opacity: disabled || loading ? 0.45 : pressed ? 0.6 : 1,
+      })}
+    >
+      <Text color={t.colors.primary} weight="500">
+        {title}
+      </Text>
     </Pressable>
   );
 }
@@ -424,7 +475,7 @@ export function Chip({
         gap: 4,
         paddingVertical: 6,
         paddingHorizontal: 12,
-        borderRadius: t.radius.pill,
+        borderRadius: t.radius.chip,
         backgroundColor: selected ? accent : t.colors.surfaceAlt,
         opacity: pressed ? 0.7 : 1,
       })}
@@ -534,7 +585,7 @@ export function ListItem({
 }
 
 /**
- * Round avatar for an exercise: its bundled photo when one exists (pass `exerciseId`),
+ * Avatar for an exercise (shape from the theme): its bundled photo when one exists (pass `exerciseId`),
  * otherwise the first letter of its name.
  */
 export function ExerciseAvatar({ name, exerciseId, size = 40 }: { name: string; exerciseId?: string; size?: number }) {
@@ -543,8 +594,8 @@ export function ExerciseAvatar({ name, exerciseId, size = 40 }: { name: string; 
   const frame: ViewStyle = {
     width: size,
     height: size,
-    borderRadius: size / 2,
-    backgroundColor: photo ? '#FFFFFF' : t.colors.surfaceAlt,
+    borderRadius: Math.min(size / 2, t.radius.avatar),
+    backgroundColor: photo ? t.colors.imageBackdrop : t.colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -625,7 +676,7 @@ export function Badge({ label, color }: { label: string; color?: string }) {
   const t = useTheme();
   const c = color ?? t.colors.primary;
   return (
-    <View style={{ backgroundColor: c + '26', paddingHorizontal: 8, paddingVertical: 2, borderRadius: t.radius.pill }}>
+    <View style={{ backgroundColor: c + '26', paddingHorizontal: 8, paddingVertical: 2, borderRadius: t.radius.chip }}>
       <Text variant="caption" weight="700" color={c}>
         {label}
       </Text>

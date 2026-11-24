@@ -5,8 +5,9 @@
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { Alert, Keyboard, View } from 'react-native';
+import { Keyboard, View } from 'react-native';
 
+import { confirmDialog, showAlert } from '@/components/dialog';
 import { Button, EmptyState, IconButton, Loading, SafeArea, Text } from '@/components/ui';
 import { KeepAwakeWhileWorkout } from '@/components/workout/KeepAwake';
 import { REST_BAR_HEIGHT, RestTimerBar } from '@/components/workout/RestTimerBar';
@@ -27,17 +28,7 @@ import { skipRestTimer, useRestTimer } from '@/stores/restTimer';
 import { useSettings, useTheme } from '@/theme/AppProviders';
 
 function confirm(title: string, message: string, ok: string, destructive = false): Promise<boolean> {
-  return new Promise((resolve) => {
-    Alert.alert(
-      title,
-      message,
-      [
-        { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
-        { text: ok, style: destructive ? 'destructive' : 'default', onPress: () => resolve(true) },
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) },
-    );
-  });
+  return confirmDialog({ title, message, confirmText: ok, destructive });
 }
 
 /** Lets a focused input fire its end-editing commit before we read the database. */
@@ -118,14 +109,14 @@ function ActiveWorkout({ workout }: { workout: WorkoutRow }) {
       const res = await finishWorkout(workout.id);
       if (!res.ok) {
         useActiveWorkoutUi.setState({ leaving: false });
-        Alert.alert('Could not finish', 'Check off at least one set first.');
+        showAlert('Could not finish', 'Check off at least one set first.');
         return;
       }
       skipRestTimer();
       const candidate = await getRoutineUpdateCandidate(workout.id);
       if (candidate) {
         const update = await new Promise<boolean>((resolve) =>
-          Alert.alert(
+          showAlert(
             `Update routine "${candidate.routineName}"?`,
             'Your workout differs from the routine. Save the exercises and sets you did to the routine?',
             [
@@ -140,7 +131,7 @@ function ActiveWorkout({ workout }: { workout: WorkoutRow }) {
       router.replace(`/workout/summary/${workout.id}`);
     } catch (e) {
       useActiveWorkoutUi.setState({ leaving: false });
-      Alert.alert('Could not finish', e instanceof Error ? e.message : String(e));
+      showAlert('Could not finish', e instanceof Error ? e.message : String(e));
     } finally {
       busy.current = false;
     }

@@ -394,23 +394,6 @@ export function parseLocalDateTime(input: string): number | null {
   return date.getTime();
 }
 
-/** 4500 -> "1:15" (hours:minutes). */
-export function formatHoursMinutes(totalSeconds: number): string {
-  const mins = Math.max(0, Math.round(totalSeconds / 60));
-  return `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}`;
-}
-
-/** Parses "1:15" (h:mm) or a plain number of minutes ("75") into seconds. */
-export function parseHoursMinutes(input: string): number | null {
-  const t = input.trim();
-  if (/^\d+$/.test(t)) return Number(t) * 60;
-  const m = /^(\d+):(\d{1,2})$/.exec(t);
-  if (!m) return null;
-  const mins = Number(m[2]);
-  if (mins > 59) return null;
-  return Number(m[1]) * 3600 + mins * 60;
-}
-
 /** Rest timer presets offered in the exercise rest picker (seconds). */
 export const REST_PRESETS = [30, 45, 60, 75, 90, 105, 120, 150, 180, 240, 300];
 

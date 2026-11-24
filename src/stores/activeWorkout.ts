@@ -3,7 +3,7 @@
  * read it with live queries, so it survives the app being killed. Nothing here holds workout data.
  */
 import { router } from 'expo-router';
-import { Alert } from 'react-native';
+
 import { create } from 'zustand';
 
 import {
@@ -16,6 +16,8 @@ import {
 
 import { skipRestTimer } from './restTimer';
 
+import { showAlert } from '@/components/dialog';
+
 export interface StartWorkoutOptions {
   /** Start from this routine (targets prefilled). */
   routineId?: string;
@@ -27,7 +29,7 @@ type Choice = 'resume' | 'discard' | 'cancel';
 
 function askAboutExisting(title: string): Promise<Choice> {
   return new Promise((resolve) => {
-    Alert.alert(
+    showAlert(
       'Workout in progress',
       `"${title}" is still running. Resume it, or discard it and start a new one?`,
       [
@@ -66,7 +68,7 @@ export async function startWorkout(opts: StartWorkoutOptions = {}): Promise<void
     else await startEmptyWorkout();
     router.push('/workout/active');
   } catch (e) {
-    Alert.alert('Could not start workout', e instanceof Error ? e.message : String(e));
+    showAlert('Could not start workout', e instanceof Error ? e.message : String(e));
   } finally {
     starting = false;
   }

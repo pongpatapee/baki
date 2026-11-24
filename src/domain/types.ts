@@ -98,6 +98,28 @@ export const MUSCLE_GROUP_LABELS: Record<MuscleGroup, string> = {
   other: 'Other',
 };
 
+/** Muscle groups grouped the way the filter and picker sheets show them. Covers every group once. */
+export const MUSCLE_GROUP_SECTIONS: { title: string; groups: MuscleGroup[] }[] = [
+  {
+    title: 'Upper Body',
+    groups: [
+      'chest',
+      'shoulders',
+      'biceps',
+      'triceps',
+      'forearms',
+      'abdominals',
+      'lats',
+      'upper_back',
+      'lower_back',
+      'traps',
+      'neck',
+    ],
+  },
+  { title: 'Lower Body', groups: ['quadriceps', 'hamstrings', 'glutes', 'calves', 'adductors', 'abductors'] },
+  { title: 'Other', groups: ['cardio', 'full_body', 'other'] },
+];
+
 export const SET_TYPES = ['normal', 'warmup', 'failure', 'drop'] as const;
 export type SetType = (typeof SET_TYPES)[number];
 

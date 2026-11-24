@@ -51,12 +51,12 @@ export default function WorkoutSummaryScreen() {
               width: 84,
               height: 84,
               borderRadius: 42,
-              backgroundColor: t.colors.warning + '26',
+              backgroundColor: t.colors.prMuted,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <Ionicons name="trophy" size={44} color={t.colors.warning} />
+            <Ionicons name="trophy" size={44} color={t.colors.pr} />
           </View>
           <Text variant="display" align="center">
             Workout complete

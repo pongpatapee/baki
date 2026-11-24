@@ -45,12 +45,12 @@ export function PrList({
                 width: 34,
                 height: 34,
                 borderRadius: 17,
-                backgroundColor: t.colors.warning + '26',
+                backgroundColor: t.colors.prMuted,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Ionicons name="trophy" size={17} color={t.colors.warning} />
+              <Ionicons name="trophy" size={17} color={t.colors.pr} />
             </View>
             <View style={{ flex: 1, gap: 2 }}>
               <Text weight="600" numberOfLines={1}>
@@ -105,7 +105,7 @@ export function ExerciseSetList({
         <Row gap={3}>
           <ExerciseAvatar name={exercise.exerciseName} exerciseId={exercise.exerciseId} size={36} />
           <View style={{ flex: 1 }}>
-            <Text weight="700" color={t.colors.primary} numberOfLines={2}>
+            <Text weight="700" color={t.colors.link} numberOfLines={2}>
               {exercise.exerciseName}
             </Text>
             {supersetColor ? (
@@ -144,7 +144,7 @@ export function ExerciseSetList({
               {s.rpe != null ? <Text variant="label" muted>{`  @${s.rpe}`}</Text> : null}
             </Text>
             {setPrs.length ? (
-              <Badge label={setPrs.length > 1 ? `${setPrs.length} PRs` : 'PR'} color={t.colors.warning} />
+              <Badge label={setPrs.length > 1 ? `${setPrs.length} PRs` : 'PR'} color={t.colors.pr} />
             ) : null}
             {e1rm != null ? (
               <Text variant="caption" faint>
@@ -186,7 +186,7 @@ export function ExerciseBestRow({
           {best ? ` · Best: ${formatSetCompact(exercise.exerciseType, best, weightUnit, distanceUnit, { spaced: true })}` : ''}
         </Text>
       </View>
-      {prCount > 0 ? <Badge label={prCount > 1 ? `${prCount} PRs` : 'PR'} color={t.colors.warning} /> : null}
+      {prCount > 0 ? <Badge label={prCount > 1 ? `${prCount} PRs` : 'PR'} color={t.colors.pr} /> : null}
     </Row>
   );
 }

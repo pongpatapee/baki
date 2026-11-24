@@ -2,8 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { getDocumentAsync } from 'expo-document-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 
+import { showAlert } from '@/components/dialog';
 import { Card, Divider, ListItem, type IconName } from '@/components/ui';
 import {
   exportBackup,
@@ -28,7 +29,7 @@ export function DataSection() {
     try {
       await task((fraction, l) => setBusy({ label: l, fraction }));
     } catch (e) {
-      Alert.alert('Something went wrong', errorMessage(e));
+      showAlert('Something went wrong', errorMessage(e));
     } finally {
       setBusy(null);
     }
@@ -47,15 +48,15 @@ export function DataSection() {
   const doRebuild = () =>
     run('Rebuilding personal records…', async () => {
       await recomputeAllPersonalRecords();
-      Alert.alert('Done', 'Personal records were rebuilt from your workout history.');
+      showAlert('Done', 'Personal records were rebuilt from your workout history.');
     });
 
   const doRestore = async () => {
     let picked;
     try {
-      picked = await getDocumentAsync({ type: ['application/json', 'text/plain', '*/*'], copyToCacheDirectory: true });
+      picked = await getDocumentAsync({ type: ['application/json', 'text/plain', '*/*'], copyToCacheDirectory: false });
     } catch (e) {
-      Alert.alert('Could not open the file', errorMessage(e));
+      showAlert('Could not open the file', errorMessage(e));
       return;
     }
     if (picked.canceled || !picked.assets[0]) return;
@@ -65,13 +66,13 @@ export function DataSection() {
       inspected = await inspectBackupUri(picked.assets[0].uri);
     } catch (e) {
       setBusy(null);
-      Alert.alert('Could not read the file', errorMessage(e));
+      showAlert('Could not read the file', errorMessage(e));
       return;
     }
     setBusy(null);
     const v = inspected.validation;
     if (!v.ok) {
-      Alert.alert('Not a valid backup', v.error);
+      showAlert('Not a valid backup', v.error);
       return;
     }
     const when = new Date(v.backup.exportedAt).toLocaleString();
@@ -79,9 +80,9 @@ export function DataSection() {
     const restore = () =>
       run('Restoring…', async (progress) => {
         await restoreBackup(inspected.text, progress);
-        Alert.alert('Restore complete', 'Your data was replaced with the backup.');
+        showAlert('Restore complete', 'Your data was replaced with the backup.');
       });
-    Alert.alert(
+    showAlert(
       'Replace all data?',
       `${summary}\n\nRestoring DELETES everything currently in Baki — workouts, routines, custom exercises and settings — and replaces it with this backup. An in-progress workout will be lost.`,
       [
@@ -90,7 +91,7 @@ export function DataSection() {
           text: 'Continue',
           style: 'destructive',
           onPress: () =>
-            Alert.alert('Are you absolutely sure?', 'This cannot be undone. Consider exporting a backup of your current data first.', [
+            showAlert('Are you absolutely sure?', 'This cannot be undone. Consider exporting a backup of your current data first.', [
               { text: 'Cancel', style: 'cancel' },
               { text: 'Erase & restore', style: 'destructive', onPress: restore },
             ]),

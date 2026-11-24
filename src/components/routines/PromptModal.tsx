@@ -44,7 +44,7 @@ function PromptDialog({ request, onClose }: { request: PromptRequest | null; onC
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1, justifyContent: 'center', padding: t.spacing(6) }}
       >
-        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.55)' }]} onPress={onClose} />
+        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: t.colors.overlay }]} onPress={onClose} />
         <View
           style={{
             backgroundColor: t.colors.surface,

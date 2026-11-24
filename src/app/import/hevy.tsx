@@ -4,8 +4,9 @@ import { getDocumentAsync } from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { router, Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 
+import { showAlert } from '@/components/dialog';
 import { MappingRow } from '@/components/import/MappingRow';
 import { ProgressBar } from '@/components/settings/ProgressOverlay';
 import { longDate } from '@/components/stats/format';
@@ -83,9 +84,9 @@ export default function HevyImportScreen() {
   const pickFile = async () => {
     let res;
     try {
-      res = await getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
+      res = await getDocumentAsync({ type: '*/*', copyToCacheDirectory: false });
     } catch (e) {
-      Alert.alert('Could not open the file', errorMessage(e));
+      showAlert('Could not open the file', errorMessage(e));
       return;
     }
     if (res.canceled || !res.assets[0]) return;
@@ -103,7 +104,7 @@ export default function HevyImportScreen() {
       setParsed(result);
       setStep({ kind: 'summary' });
     } catch (e) {
-      Alert.alert(e instanceof HevyFormatError ? 'Not a Hevy export' : 'Could not read the file', errorMessage(e));
+      showAlert(e instanceof HevyFormatError ? 'Not a Hevy export' : 'Could not read the file', errorMessage(e));
     } finally {
       setParsing(false);
     }

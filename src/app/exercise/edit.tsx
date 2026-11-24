@@ -1,15 +1,19 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable } from 'react-native';
+import { Pressable } from 'react-native';
 
-import { OptionList } from '@/components/exercises/OptionList';
+import { showAlert } from '@/components/dialog';
+import { EQUIPMENT_SECTIONS, MUSCLE_SECTIONS } from '@/components/exercises/filterSections';
+import { SelectSheet } from '@/components/SelectSheet';
 import {
   Badge,
   Button,
   Card,
-  Chip,
+  Divider,
   EmptyState,
+  HeaderButton,
   Loading,
   Row,
   Screen,
@@ -29,12 +33,11 @@ import {
   type ExerciseInput,
 } from '@/db/repositories/exercises';
 import {
-  EQUIPMENT,
   EQUIPMENT_LABELS,
   EXERCISE_TYPE_LABELS,
   EXERCISE_TYPES,
   MUSCLE_GROUP_LABELS,
-  MUSCLE_GROUPS,
+  type Equipment,
   type ExerciseType,
   type MuscleGroup,
 } from '@/domain/types';
@@ -125,7 +128,7 @@ function ExerciseForm({
 
   const dirty = JSON.stringify(form) !== initialJson;
   usePreventRemove(dirty && !finished, ({ repeat }) => {
-    Alert.alert('Discard changes?', 'Your changes to this exercise will be lost.', [
+    showAlert('Discard changes?', 'Your changes to this exercise will be lost.', [
       { text: 'Keep Editing', style: 'cancel' },
       { text: 'Discard', style: 'destructive', onPress: repeat },
     ]);
@@ -144,15 +147,8 @@ function ExerciseForm({
   };
 
   const isBuiltIn = existing != null && !existing.isCustom;
+  const [sheet, setSheet] = useState<'equipment' | 'primary' | 'secondary' | 'type' | null>(null);
   const set = <K extends keyof ExerciseInput>(k: K, v: ExerciseInput[K]) => setForm((f) => ({ ...f, [k]: v }));
-
-  const toggleSecondary = (m: MuscleGroup) =>
-    setForm((f) => ({
-      ...f,
-      secondaryMuscles: f.secondaryMuscles.includes(m)
-        ? f.secondaryMuscles.filter((x) => x !== m)
-        : [...f.secondaryMuscles, m],
-    }));
 
   const save = async () => {
     if (!isBuiltIn && !form.name.trim()) {
@@ -167,7 +163,7 @@ function ExerciseForm({
       exit('back');
     } catch (e) {
       if (e instanceof ExerciseValidationError && e.message.includes('already exists')) setNameError(e.message);
-      else Alert.alert('Could not save exercise', errorMessage(e));
+      else showAlert('Could not save exercise', errorMessage(e));
     } finally {
       setSaving(false);
     }
@@ -175,7 +171,7 @@ function ExerciseForm({
 
   const confirmDelete = () => {
     if (!existing) return;
-    Alert.alert(
+    showAlert(
       `Delete "${existing.name}"?`,
       'It will be removed from the exercise library. Logged workouts keep their history.',
       [
@@ -188,7 +184,7 @@ function ExerciseForm({
               await deleteExercise(existing.id);
               exit('library');
             } catch (e) {
-              Alert.alert('Could not delete exercise', errorMessage(e));
+              showAlert('Could not delete exercise', errorMessage(e));
             }
           },
         },
@@ -202,7 +198,7 @@ function ExerciseForm({
       if (!targetId) return;
       void getExercise(targetId).then((target) => {
         if (!target) return;
-        Alert.alert(
+        showAlert(
           `Merge into "${target.name}"?`,
           `All workout history and routine entries of "${existing.name}" will move to "${target.name}", and "${existing.name}" will be removed. This cannot be undone.`,
           [
@@ -215,7 +211,7 @@ function ExerciseForm({
                   await mergeExercise(existing.id, target.id);
                   exit('library');
                 } catch (e) {
-                  Alert.alert('Could not merge exercises', errorMessage(e));
+                  showAlert('Could not merge exercises', errorMessage(e));
                 }
               },
             },
@@ -235,18 +231,8 @@ function ExerciseForm({
     <Stack.Screen
       options={{
         title,
-        headerLeft: () => (
-          <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button">
-            <Text color={t.colors.primary}>Cancel</Text>
-          </Pressable>
-        ),
-        headerRight: () => (
-          <Pressable onPress={save} disabled={saving} hitSlop={8} accessibilityRole="button">
-            <Text color={t.colors.primary} weight="700" style={{ opacity: saving ? 0.5 : 1 }}>
-              Save
-            </Text>
-          </Pressable>
-        ),
+        headerLeft: () => <HeaderButton title="Cancel" onPress={() => router.back()} />,
+        headerRight: () => <HeaderButton title="Save" variant="primary" onPress={save} loading={saving} />,
       }}
     />
   );
@@ -288,52 +274,76 @@ function ExerciseForm({
             error={nameError}
           />
 
-          <SectionHeader title="Exercise Type" />
-          <OptionList options={typeOptions} value={form.exerciseType} onChange={(v) => set('exerciseType', v)} />
+          <Card style={{ paddingVertical: t.spacing(1), marginTop: t.spacing(4) }}>
+            <FieldRow label="Equipment" value={EQUIPMENT_LABELS[form.equipment]} onPress={() => setSheet('equipment')} />
+            <Divider />
+            <FieldRow
+              label="Primary Muscle"
+              value={MUSCLE_GROUP_LABELS[form.primaryMuscle]}
+              onPress={() => setSheet('primary')}
+            />
+            <Divider />
+            <FieldRow
+              label="Other Muscles"
+              value={
+                form.secondaryMuscles.length
+                  ? form.secondaryMuscles.map((m) => MUSCLE_GROUP_LABELS[m]).join(', ')
+                  : 'None'
+              }
+              onPress={() => setSheet('secondary')}
+            />
+            <Divider />
+            <FieldRow
+              label="Exercise Type"
+              value={EXERCISE_TYPE_LABELS[form.exerciseType]}
+              onPress={() => setSheet('type')}
+            />
+          </Card>
           {id ? (
             <Text variant="caption" faint style={{ marginTop: t.spacing(1.5) }}>
               Changing the type changes which fields are logged. Existing sets keep their values.
             </Text>
           ) : null}
 
-          <SectionHeader title="Equipment" />
-          <Row wrap gap={2}>
-            {EQUIPMENT.map((e) => (
-              <Chip
-                key={e}
-                label={EQUIPMENT_LABELS[e]}
-                selected={form.equipment === e}
-                onPress={() => set('equipment', e)}
-              />
-            ))}
-          </Row>
-
-          <SectionHeader title="Primary Muscle" />
-          <Row wrap gap={2}>
-            {MUSCLE_GROUPS.map((m) => (
-              <Chip
-                key={m}
-                label={MUSCLE_GROUP_LABELS[m]}
-                selected={form.primaryMuscle === m}
-                onPress={() =>
-                  setForm((f) => ({ ...f, primaryMuscle: m, secondaryMuscles: f.secondaryMuscles.filter((x) => x !== m) }))
-                }
-              />
-            ))}
-          </Row>
-
-          <SectionHeader title="Secondary Muscles" />
-          <Row wrap gap={2}>
-            {MUSCLE_GROUPS.filter((m) => m !== form.primaryMuscle).map((m) => (
-              <Chip
-                key={m}
-                label={MUSCLE_GROUP_LABELS[m]}
-                selected={form.secondaryMuscles.includes(m)}
-                color={t.colors.chart[1]}
-                onPress={() => toggleSecondary(m)}
-              />
-            ))}
-          </Row>
+          <SelectSheet<Equipment>
+            visible={sheet === 'equipment'}
+            title="Equipment"
+            sections={EQUIPMENT_SECTIONS}
+            value={form.equipment}
+            onChange={(v) => v && set('equipment', v)}
+            onClose={() => setSheet(null)}
+          />
+          <SelectSheet<MuscleGroup>
+            visible={sheet === 'primary'}
+            title="Primary Muscle"
+            sections={MUSCLE_SECTIONS}
+            value={form.primaryMuscle}
+            onChange={(m) =>
+              m &&
+              setForm((f) => ({ ...f, primaryMuscle: m, secondaryMuscles: f.secondaryMuscles.filter((x) => x !== m) }))
+            }
+            onClose={() => setSheet(null)}
+          />
+          <SelectSheet<MuscleGroup>
+            visible={sheet === 'secondary'}
+            title="Other Muscles"
+            multiple
+            sections={MUSCLE_SECTIONS.map((sec) => ({
+              ...sec,
+              options: sec.options.filter((o) => o.value !== form.primaryMuscle),
+            }))}
+            value={form.secondaryMuscles}
+            onChange={(v) => set('secondaryMuscles', v)}
+            onClose={() => setSheet(null)}
+          />
+          <SelectSheet<ExerciseType>
+            visible={sheet === 'type'}
+            title="Exercise Type"
+            sections={[{ options: typeOptions }]}
+            value={form.exerciseType}
+            onChange={(v) => v && set('exerciseType', v)}
+            onClose={() => setSheet(null)}
+          />
         </>
       )}
 
@@ -355,5 +365,30 @@ function ExerciseForm({
         </>
       ) : null}
     </Screen>
+  );
+}
+
+/** A tappable form row: label on the left, current value and a chevron on the right. */
+function FieldRow({ label, value, onPress }: { label: string; value: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${value}`}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: t.spacing(3),
+        minHeight: 48,
+        opacity: pressed ? 0.6 : 1,
+      })}
+    >
+      <Text weight="500">{label}</Text>
+      <Text muted numberOfLines={1} align="right" style={{ flex: 1 }}>
+        {value}
+      </Text>
+      <Ionicons name="chevron-forward" size={18} color={t.colors.textFaint} />
+    </Pressable>
   );
 }

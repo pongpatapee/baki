@@ -6,7 +6,7 @@ import { db } from '@/db/client';
 import { parseSettingsRows, type Settings } from '@/db/repositories/settings';
 import { settings as settingsTable } from '@/db/schema';
 
-import { darkTheme, lightTheme, type Theme } from './tokens';
+import { darkTheme, resolveTheme, type Theme } from './tokens';
 
 const SettingsContext = createContext<Settings | null>(null);
 const ThemeContext = createContext<Theme>(darkTheme);
@@ -19,8 +19,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
   const theme = useMemo(() => {
     const pref = settings.theme;
     const dark = pref === 'system' ? scheme !== 'light' : pref === 'dark';
-    return dark ? darkTheme : lightTheme;
-  }, [settings.theme, scheme]);
+    return resolveTheme(settings.themeStyle, dark ? 'dark' : 'light');
+  }, [settings.theme, settings.themeStyle, scheme]);
 
   return (
     <SettingsContext.Provider value={settings}>
