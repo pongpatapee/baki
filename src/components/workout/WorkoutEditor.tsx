@@ -5,7 +5,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Keyboard, Pressable, View } from 'react-native';
 
 import { showAlert } from '@/components/dialog';
 import { ReorderSheet } from '@/components/ReorderSheet';
@@ -36,6 +36,7 @@ import { useSettings, useTheme } from '@/theme/AppProviders';
 import { ActionSheet, type SheetOption } from './ActionSheet';
 import { ExerciseCard } from './ExerciseCard';
 import { PrToast, type PrToastItem } from './PrToast';
+import { PlateCalculatorSheet } from './PlateCalculatorSheet';
 import { type SetValuesPatch } from './SetRow';
 import { setsOf, usePriorBests, type WorkoutData } from './useWorkoutData';
 
@@ -96,6 +97,12 @@ export function WorkoutEditor({
   const [supersetFor, setSupersetFor] = useState<string | null>(null);
   const [setOptionsFor, setSetOptionsFor] = useState<string | null>(null);
   const [reorderOpen, setReorderOpen] = useState(false);
+  // The exercise stays set while the sheet fades out; `session` remounts its content on every open.
+  const [plates, setPlates] = useState<{ open: boolean; id: string | null; session: number }>({
+    open: false,
+    id: null,
+    session: 0,
+  });
 
   // ----- live PRs -----
   const priorBests = usePriorBests(
@@ -177,6 +184,11 @@ export function WorkoutEditor({
   const onOpenMenu = useCallback((id: string) => setMenuFor(id), []);
   const onOpenRest = useCallback((id: string) => setRestFor(id), []);
   const onOpenSetOptions = useCallback((id: string) => setSetOptionsFor(id), []);
+  const onOpenPlates = useCallback((id: string) => {
+    // Blur the set inputs first so a weight being typed is committed and shows in the calculator.
+    Keyboard.dismiss();
+    setPlates((p) => ({ open: true, id, session: p.session + 1 }));
+  }, []);
 
   const addExercises = () => {
     if (!workoutId) return;
@@ -339,6 +351,8 @@ export function WorkoutEditor({
     setReorderOpen(true);
   }, []);
 
+  const platesExercise = exercises.find((e) => e.id === plates.id) ?? null;
+
   return (
     <View style={{ flex: 1 }}>
       <KeyboardAwareScrollView
@@ -360,6 +374,7 @@ export function WorkoutEditor({
             onOpenMenu={onOpenMenu}
             onLongPress={exercises.length > 1 ? openReorder : undefined}
             onOpenRest={onOpenRest}
+            onOpenPlates={mode === 'active' ? onOpenPlates : undefined}
             onAddSet={onAddSet}
             onChangeNotes={onChangeNotes}
             onOpenSetOptions={onOpenSetOptions}
@@ -444,6 +459,13 @@ export function WorkoutEditor({
         items={reorderItems}
         onReorder={onReorder}
         onClose={() => setReorderOpen(false)}
+      />
+      <PlateCalculatorSheet
+        visible={plates.open && !!platesExercise}
+        session={plates.session}
+        exercise={platesExercise}
+        sets={platesExercise ? setsOf(data, platesExercise.id) : []}
+        onClose={() => setPlates((p) => ({ ...p, open: false }))}
       />
     </View>
   );
