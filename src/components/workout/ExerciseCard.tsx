@@ -9,11 +9,11 @@ import { Pressable, TextInput, View } from 'react-native';
 import { ExerciseAvatar, IconButton, Text } from '@/components/ui';
 import type { WorkoutExerciseWithInfo } from '@/db/repositories/workouts';
 import type { WorkoutSetRow } from '@/db/schema';
-import { usesPlateCalculator } from '@/domain/plates';
+import { exercisePlateOptions, resolvePlateLoading } from '@/domain/plates';
 import type { DistanceUnit, PrKind, WeightUnit } from '@/domain/types';
 import { workingSetNumbers } from '@/components/SetTypeBadge';
 import { columnHeader, formatRest, matchPreviousSets, setColumns } from '@/domain/workout';
-import { useTheme } from '@/theme/AppProviders';
+import { useSettings, useTheme } from '@/theme/AppProviders';
 
 import { CHECK_COL_WIDTH, inputColWidth, SET_COL_WIDTH, SetRow, type SetRowProps } from './SetRow';
 
@@ -32,7 +32,7 @@ export interface ExerciseCardProps {
   /** Long-pressing the exercise header opens reorder mode (like Hevy). */
   onLongPress?: () => void;
   onOpenRest: (workoutExerciseId: string) => void;
-  /** Opens the plate calculator; the button only shows for plate-loaded (barbell) exercises. */
+  /** Opens the plate calculator; the button only shows for plate-loaded exercises (see resolvePlateLoading). */
   onOpenPlates?: (workoutExerciseId: string) => void;
   onAddSet: (workoutExerciseId: string) => void;
   onChangeNotes: (workoutExerciseId: string, notes: string | null) => void;
@@ -52,8 +52,13 @@ function ExerciseCardImpl(p: ExerciseCardProps) {
   const previous = useMemo(() => matchPreviousSets(sets, p.previousSets ?? []), [sets, p.previousSets]);
 
   const rest = ex.restSeconds ?? p.defaultRestSeconds;
+  const plateOptions = useSettings().exercisePlateOptions;
   const showPlates =
-    !!p.onOpenPlates && usesPlateCalculator({ equipment: ex.equipment, exerciseType: ex.exerciseType, name: ex.exerciseName });
+    !!p.onOpenPlates &&
+    resolvePlateLoading(
+      { equipment: ex.equipment, exerciseType: ex.exerciseType, name: ex.exerciseName },
+      exercisePlateOptions(plateOptions, ex.exerciseId),
+    ).enabled;
   const showRest = p.mode === 'active';
   const width = inputColWidth(columns.length);
 

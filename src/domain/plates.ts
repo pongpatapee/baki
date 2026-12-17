@@ -18,6 +18,9 @@ function gcd(a: number, b: number): number {
   return Math.abs(a);
 }
 
+/** How many sleeves get plates: 2 (pairs, the usual case) or 1 (landmine / T-bar style). */
+export type LoadSides = 1 | 2;
+
 export interface PlateCount {
   plate: number;
   count: number;
@@ -39,7 +42,16 @@ export interface PlateResult {
 /** Largest per-side load (in DP units) we are willing to solve for; protects against absurd input. */
 const MAX_STEPS = 200_000;
 
-export function calculatePlates(target: number, barWeight: number, availablePlates: readonly number[]): PlateResult {
+/**
+ * `sides` = 2 for a bar or machine loaded symmetrically (plates come in pairs), 1 for a lift
+ * loaded on one sleeve only (landmine, T-bar row). `perSide` is then the whole load.
+ */
+export function calculatePlates(
+  target: number,
+  barWeight: number,
+  availablePlates: readonly number[],
+  sides: LoadSides = 2,
+): PlateResult {
   const bar = Math.max(0, toMilli(barWeight));
   const tgt = toMilli(Math.max(0, target));
   const plates = [...new Set(availablePlates.map(toMilli).filter((p) => p > 0))].sort((a, b) => b - a);
@@ -47,7 +59,7 @@ export function calculatePlates(target: number, barWeight: number, availablePlat
   if (!Number.isFinite(target) || tgt < bar) {
     return { perSide: [], perSideList: [], achieved: fromMilli(bar), remainder: fromMilli(tgt - bar), belowBar: true };
   }
-  const perSideTarget = Math.floor((tgt - bar) / 2);
+  const perSideTarget = Math.floor((tgt - bar) / sides);
   if (plates.length === 0 || perSideTarget === 0) {
     return { perSide: [], perSideList: [], achieved: fromMilli(bar), remainder: fromMilli(tgt - bar), belowBar: false };
   }
@@ -93,7 +105,7 @@ export function calculatePlates(target: number, barWeight: number, availablePlat
 
   const perSideList = chosen.map((c) => c * unit).sort((a, b) => b - a);
   const perSideTotal = perSideList.reduce((a, b) => a + b, 0);
-  const achieved = bar + perSideTotal * 2;
+  const achieved = bar + perSideTotal * sides;
   const counts = new Map<number, number>();
   for (const p of perSideList) counts.set(p, (counts.get(p) ?? 0) + 1);
   return {
@@ -172,21 +184,108 @@ export function plateSetupToKg(bar: number, plates: readonly number[], unit: Wei
 
 // ---------- In-workout plate calculator ----------
 
-/** Exercise types whose sets log a total external load (the whole bar). */
+/** Exercise types whose sets log a total external load, so a plate calculator makes sense. */
 const LOADED_TYPES: ReadonlySet<ExerciseType> = new Set<ExerciseType>(['weight_reps', 'weight_distance']);
-/** Barbell lifts loaded on one sleeve only, where "plates per side" would be wrong. */
+/** Lifts loaded on one sleeve only (the other end is anchored). */
 const ONE_SIDED = /\b(landmine|meadows|t[\s-]?bar)\b/i;
 const SMITH = /\bsmith\b/i;
+/** Machines that are loaded with plates rather than a weight stack. */
+const PLATE_MACHINE =
+  /\b(leg press|hack squat|pendulum squat|belt squat|calf press|seated calf raise|iso[\s-]?lateral|plate[\s-]?loaded|hammer strength|machine plates)\b/i;
+
+/** Whether an exercise logs a total weight, i.e. the calculator can be used with it at all. */
+export function canUsePlateCalculator(ex: { exerciseType: ExerciseType }): boolean {
+  return LOADED_TYPES.has(ex.exerciseType);
+}
+
+/** What the logged weight starts from before plates: the default bar, or nothing (plates only). */
+export type PlateBase = 'bar' | 'none';
+
+export interface PlateLoadingProfile {
+  sides: LoadSides;
+  base: PlateBase;
+}
 
 /**
- * Whether the live workout offers the plate calculator for an exercise: barbell lifts (except
- * one-sided landmine / T-bar lifts) and Smith machine lifts, when the set logs a total weight.
+ * Built-in guess for how an exercise is loaded, or null when it isn't plate-loaded:
+ * - landmine / T-bar / Meadows rows: one sleeve, plates only;
+ * - barbells and Smith machines: both sides, on top of the bar;
+ * - plate-loaded machines (leg press, hack squat, iso-lateral, ...): both sides, plates only
+ *   (most people log the plates, not the sled; a sled weight can be set per exercise).
  */
-export function usesPlateCalculator(ex: { equipment: string; exerciseType: ExerciseType; name: string }): boolean {
-  if (!LOADED_TYPES.has(ex.exerciseType)) return false;
-  if (ex.equipment === 'barbell') return !ONE_SIDED.test(ex.name);
-  if (ex.equipment === 'machine') return SMITH.test(ex.name);
-  return false;
+export function defaultPlateLoading(ex: { equipment: string; exerciseType: ExerciseType; name: string }): PlateLoadingProfile | null {
+  if (!canUsePlateCalculator(ex)) return null;
+  const loadable = ex.equipment === 'barbell' || ex.equipment === 'machine';
+  if (!loadable) return null;
+  if (ONE_SIDED.test(ex.name)) return { sides: 1, base: 'none' };
+  if (ex.equipment === 'barbell' || SMITH.test(ex.name)) return { sides: 2, base: 'bar' };
+  if (PLATE_MACHINE.test(ex.name)) return { sides: 2, base: 'none' };
+  return null;
+}
+
+/** The user's choices for one exercise; unset fields fall back to `defaultPlateLoading`. */
+export interface ExercisePlateOptions {
+  /** Show the Plates button on the exercise card. */
+  enabled?: boolean;
+  sides?: LoadSides;
+}
+
+function cleanOptions(v: unknown): ExercisePlateOptions | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  const out: ExercisePlateOptions = {};
+  if (typeof o.enabled === 'boolean') out.enabled = o.enabled;
+  if (o.sides === 1 || o.sides === 2) out.sides = o.sides;
+  return out.enabled === undefined && out.sides === undefined ? null : out;
+}
+
+/** The stored options for an exercise (empty when none). Tolerates malformed settings. */
+export function exercisePlateOptions(all: unknown, exerciseId: string): ExercisePlateOptions {
+  if (!all || typeof all !== 'object' || Array.isArray(all)) return {};
+  if (!Object.prototype.hasOwnProperty.call(all, exerciseId)) return {};
+  return cleanOptions((all as Record<string, unknown>)[exerciseId]) ?? {};
+}
+
+/**
+ * Returns a new options map with `patch` merged into the exercise's options. A field set to
+ * `undefined` goes back to the default; an exercise with nothing left is dropped. Malformed
+ * entries are dropped so a corrupt setting heals on the next write.
+ */
+export function withExercisePlateOptions(
+  all: unknown,
+  exerciseId: string,
+  patch: Partial<Record<keyof ExercisePlateOptions, unknown>>,
+): Record<string, ExercisePlateOptions> {
+  const out: Record<string, ExercisePlateOptions> = {};
+  if (all && typeof all === 'object' && !Array.isArray(all)) {
+    for (const [k, v] of Object.entries(all as Record<string, unknown>)) {
+      const c = cleanOptions(v);
+      if (c) out[k] = c;
+    }
+  }
+  const merged = cleanOptions({ ...out[exerciseId], ...patch });
+  delete out[exerciseId];
+  if (merged) out[exerciseId] = merged;
+  return out;
+}
+
+export interface PlateLoading extends PlateLoadingProfile {
+  /** Show the Plates button on the card. */
+  enabled: boolean;
+}
+
+/** Combines the built-in guess with the user's options for one exercise. */
+export function resolvePlateLoading(
+  ex: { equipment: string; exerciseType: ExerciseType; name: string },
+  options: ExercisePlateOptions,
+): PlateLoading {
+  const guess = defaultPlateLoading(ex);
+  const usable = canUsePlateCalculator(ex);
+  return {
+    enabled: usable && (options.enabled ?? guess != null),
+    sides: options.sides ?? guess?.sides ?? 2,
+    base: guess?.base ?? (ex.equipment === 'barbell' ? 'bar' : 'none'),
+  };
 }
 
 /**
@@ -199,7 +298,7 @@ export function defaultPlateSetIndex(sets: readonly { completedAt: number | null
   return i >= 0 ? i : sets.length - 1;
 }
 
-/** Per-exercise bar weights in kg, keyed by exercise id (e.g. a trap bar or EZ bar). */
+/** Per-exercise bar or sled weights in kg, keyed by exercise id (e.g. a trap bar, EZ bar, leg press sled). */
 export type ExerciseBarWeightsKg = Readonly<Record<string, number>>;
 
 const validBarKg = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1000;
@@ -226,9 +325,17 @@ export function withExerciseBarWeight(overrides: unknown, exerciseId: string, ba
   return out;
 }
 
-/** Bar weight in the user's unit: the exercise's own bar if set, else the setup's default bar. */
-export function barWeightForExercise(setup: PlateSetup, overrideKg: number | null, unit: WeightUnit): number {
-  if (overrideKg == null) return setup.bar;
+/** The bar/sled weight an exercise starts from when it has no override, in the user's unit. */
+export function defaultBaseWeight(setup: PlateSetup, base: PlateBase): number {
+  return base === 'bar' ? setup.bar : 0;
+}
+
+/**
+ * Bar (or sled) weight in the user's unit: the exercise's own value if set, else its default
+ * (the setup's bar, or 0 for plates-only machines).
+ */
+export function barWeightForExercise(setup: PlateSetup, overrideKg: number | null, unit: WeightUnit, base: PlateBase = 'bar'): number {
+  if (overrideKg == null) return defaultBaseWeight(setup, base);
   return round2(unit === 'kg' ? overrideKg : overrideKg / KG_PER_LB);
 }
 

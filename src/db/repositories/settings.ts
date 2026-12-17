@@ -25,6 +25,8 @@ export interface Settings {
   availablePlatesKg: number[];
   /** Per-exercise bar weight in kg (trap bar, EZ bar, Smith machine), keyed by exercise id. */
   exerciseBarWeightsKg: Record<string, number>;
+  /** Per-exercise plate calculator options (show the button, one- or two-sided), keyed by exercise id. */
+  exercisePlateOptions: Record<string, { enabled?: boolean; sides?: 1 | 2 }>;
   /** Version of the bundled exercise library last applied to this database. */
   exerciseSeedVersion: number;
 }
@@ -39,6 +41,7 @@ export const DEFAULT_SETTINGS: Settings = {
   barWeightKg: 20,
   availablePlatesKg: [25, 20, 15, 10, 5, 2.5, 1.25],
   exerciseBarWeightsKg: {},
+  exercisePlateOptions: {},
   exerciseSeedVersion: 0,
 };
 

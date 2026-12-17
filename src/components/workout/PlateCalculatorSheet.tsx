@@ -1,26 +1,32 @@
 /**
- * Plate calculator for one barbell exercise of the live workout (like Hevy's). Opens on the set
- * about to be lifted, shows how to load the bar for its weight, lets the user try other weights
- * and write the loadable weight back to the set. Each exercise can have its own bar (trap bar,
- * EZ bar, Smith machine), remembered in settings.
+ * Plate calculator for one exercise of the live workout (like Hevy's): barbells, Smith machines
+ * and plate-loaded machines. Opens on the set about to be lifted, shows how to load it, lets the
+ * user try other weights and write the loadable weight back to the set. Per exercise, settings
+ * remember the bar/sled weight, whether it's loaded on one or both sides, and whether the card
+ * shows the Plates button.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, Switch, View } from 'react-native';
 
 import { showAlert } from '@/components/dialog';
 import { setTypeColor, workingSetNumbers } from '@/components/SetTypeBadge';
 import { PlateVisual, plateColor } from '@/components/stats/PlateVisual';
-import { Button, Chip, Divider, Row, Text, TextField } from '@/components/ui';
+import { Button, Chip, Divider, Row, Segmented, Text, TextField } from '@/components/ui';
 import { setSetting } from '@/db/repositories/settings';
 import { updateSet, type WorkoutExerciseWithInfo } from '@/db/repositories/workouts';
 import type { WorkoutSetRow } from '@/db/schema';
 import {
   barWeightForExercise,
   calculatePlates,
+  defaultBaseWeight,
   defaultPlateSetIndex,
   exerciseBarWeightKg,
+  exercisePlateOptions,
+  resolvePlateLoading,
   resolvePlateSetup,
   withExerciseBarWeight,
+  withExercisePlateOptions,
+  type ExercisePlateOptions,
 } from '@/domain/plates';
 import { setLabel } from '@/domain/routineEdit';
 import { displayWeight, parseDecimal, trimNumber, unitToKg } from '@/domain/units';
@@ -74,8 +80,15 @@ function PlateCalculatorBody({
     () => resolvePlateSetup(s.barWeightKg, s.availablePlatesKg, unit),
     [s.barWeightKg, s.availablePlatesKg, unit],
   );
+  const options = exercisePlateOptions(s.exercisePlateOptions, exercise.exerciseId);
+  const loading = resolvePlateLoading(
+    { equipment: exercise.equipment, exerciseType: exercise.exerciseType, name: exercise.exerciseName },
+    options,
+  );
+  const isBar = loading.base === 'bar';
+  const defaultBar = defaultBaseWeight(setup, loading.base);
   const overrideKg = exerciseBarWeightKg(s.exerciseBarWeightsKg, exercise.exerciseId);
-  const savedBar = barWeightForExercise(setup, overrideKg, unit);
+  const savedBar = barWeightForExercise(setup, overrideKg, unit, loading.base);
 
   // The set is chosen once when the sheet opens; if it disappears, fall back to the default again.
   const [selectedId, setSelectedId] = useState<string | null>(() => sets[defaultPlateSetIndex(sets)]?.id ?? null);
@@ -108,8 +121,8 @@ function PlateCalculatorBody({
   const target = parseDecimal(text);
   const validTarget = target != null && target >= 0 && target <= MAX_WEIGHT ? target : null;
   const result = useMemo(
-    () => (validTarget != null ? calculatePlates(validTarget, bar, setup.plates) : null),
-    [validTarget, bar, setup.plates],
+    () => (validTarget != null ? calculatePlates(validTarget, bar, setup.plates, loading.sides) : null),
+    [validTarget, bar, setup.plates, loading.sides],
   );
 
   const step = unit === 'kg' ? 2.5 : 5;
@@ -131,9 +144,14 @@ function PlateCalculatorBody({
   };
 
   const saveBar = (value: number) => {
-    const sameAsDefault = Math.abs(value - setup.bar) < 1e-6;
+    const sameAsDefault = Math.abs(value - defaultBar) < 1e-6;
     const next = withExerciseBarWeight(s.exerciseBarWeightsKg, exercise.exerciseId, sameAsDefault ? null : unitToKg(value, unit));
     setSetting('exerciseBarWeightsKg', next).catch(reportError);
+  };
+
+  const saveOptions = (patch: Partial<Record<keyof ExercisePlateOptions, unknown>>) => {
+    const next = withExercisePlateOptions(s.exercisePlateOptions, exercise.exerciseId, patch);
+    setSetting('exercisePlateOptions', next).catch(reportError);
   };
 
   const commitCustomBar = () => {
@@ -157,11 +175,11 @@ function PlateCalculatorBody({
   useEffect(() => () => commitRef.current(), []);
 
   const presets = useMemo(() => {
-    const list = [setup.bar, ...BAR_PRESETS[unit], savedBar];
+    const list = isBar ? [defaultBar, ...BAR_PRESETS[unit], 0, savedBar] : [0, ...BAR_PRESETS[unit], savedBar];
     const out: number[] = [];
     for (const v of list) if (!out.some((x) => Math.abs(x - v) < 1e-6)) out.push(v);
     return out;
-  }, [setup.bar, unit, savedBar]);
+  }, [isBar, defaultBar, unit, savedBar]);
 
   return (
     <View style={{ paddingHorizontal: t.spacing(4), paddingBottom: t.spacing(2), gap: t.spacing(3) }}>
@@ -187,7 +205,7 @@ function PlateCalculatorBody({
       ) : null}
 
       <TextField
-          label={selected ? `Set ${selectedLabel} weight (${unit})` : `Weight (${unit})`}
+        label={selected ? `Set ${selectedLabel} weight (${unit})` : `Weight (${unit})`}
           containerStyle={{ flex: 1 }}
           value={text}
           onChangeText={setDraft}
@@ -206,13 +224,13 @@ function PlateCalculatorBody({
 
       <View style={{ gap: t.spacing(2) }}>
         <Text variant="label" muted>
-          Bar for this exercise ({unit})
+          {isBar ? 'Bar' : 'Sled / bar'} weight for this exercise ({unit})
         </Text>
         <Row wrap gap={2}>
           {presets.map((v) => (
             <Chip
               key={v}
-              label={v === 0 ? 'No bar' : trimNumber(v, 2)}
+              label={v === 0 ? 'None' : trimNumber(v, 2)}
               selected={customBar == null && Math.abs(v - savedBar) < 1e-6}
               onPress={() => {
                 setCustomBar(null);
@@ -234,14 +252,18 @@ function PlateCalculatorBody({
             onEndEditing={commitCustomBar}
             keyboardType="decimal-pad"
             returnKeyType="done"
-            placeholder={`Bar weight (${unit})`}
+            placeholder={`${isBar ? 'Bar' : 'Sled'} weight (${unit})`}
             accessibilityLabel="Custom bar weight"
             autoFocus
             selectTextOnFocus
           />
         ) : null}
         <Text variant="caption" faint>
-          {overrideKg == null ? `Using your default bar (${trimNumber(setup.bar, 2)} ${unit}). ` : ''}
+          {overrideKg != null
+            ? ''
+            : isBar
+              ? `Using your default bar (${trimNumber(setup.bar, 2)} ${unit}). `
+              : 'Counting plates only. Pick a sled weight if you include it when logging. '}
           Plates come from Settings.
         </Text>
       </View>
@@ -251,19 +273,19 @@ function PlateCalculatorBody({
         </Text>
       ) : result.belowBar ? (
         <Text muted align="center">
-          That&apos;s lighter than the bar ({trimNumber(bar, 2)} {unit}).
+          That&apos;s lighter than the {isBar ? 'bar' : 'starting weight'} ({trimNumber(bar, 2)} {unit}).
         </Text>
       ) : (
         <View style={{ gap: t.spacing(2) }}>
           <PlateVisual plates={result.perSideList} available={setup.plates} />
           {result.perSide.length === 0 ? (
             <Text muted align="center">
-              Just the empty bar.
+              {isBar && bar > 0 ? 'Just the empty bar.' : 'No plates needed.'}
             </Text>
           ) : (
             <View>
               <Text variant="label" muted>
-                Per side
+                {loading.sides === 2 ? 'Per side' : 'On the one loaded side'}
               </Text>
               {result.perSide.map((p, i) => (
                 <View key={p.plate}>
@@ -285,7 +307,7 @@ function PlateCalculatorBody({
           )}
           <Divider />
           <Row justify="space-between">
-            <Text muted>Total on the bar</Text>
+            <Text muted>Total</Text>
             <Text weight="700">
               {trimNumber(result.achieved, 2)} {unit}
             </Text>
@@ -307,6 +329,36 @@ function PlateCalculatorBody({
         />
       ) : null}
 
+      <Divider />
+      <View style={{ gap: t.spacing(3) }}>
+        <Text variant="label" muted>
+          Loaded on
+        </Text>
+        <Segmented<'2' | '1'>
+          options={[
+            { value: '2', label: 'Both sides' },
+            { value: '1', label: 'One side' },
+          ]}
+          value={loading.sides === 1 ? '1' : '2'}
+          onChange={(v) => saveOptions({ sides: v === '1' ? 1 : 2 })}
+        />
+        <Row justify="space-between">
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text weight="500">Plates button on this exercise</Text>
+            <Text variant="caption" muted>
+              Otherwise open it from the exercise&apos;s ⋯ menu
+            </Text>
+          </View>
+          <Switch
+            value={loading.enabled}
+            onValueChange={(v) => saveOptions({ enabled: v })}
+            trackColor={{ true: t.colors.primary, false: t.colors.surfaceAlt }}
+            thumbColor={t.colors.onPrimary}
+            ios_backgroundColor={t.colors.surfaceAlt}
+            accessibilityLabel="Show the Plates button on this exercise"
+          />
+        </Row>
+      </View>
     </View>
   );
 }

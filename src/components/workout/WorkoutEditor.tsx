@@ -27,6 +27,7 @@ import {
 } from '@/db/repositories/workouts';
 import type { WorkoutSetRow } from '@/db/schema';
 import { workoutPrs } from '@/domain/prs';
+import { canUsePlateCalculator } from '@/domain/plates';
 import { SET_TYPE_LABELS, SET_TYPES, type PrKind } from '@/domain/types';
 import { formatRest, REST_PRESETS } from '@/domain/workout';
 import { startRestTimer } from '@/stores/restTimer';
@@ -235,6 +236,16 @@ export function WorkoutEditor({
                 label: 'Remove from Superset',
                 icon: 'unlink' as const,
                 onPress: () => removeFromSuperset(menuExercise.id).catch(reportError),
+              },
+            ]
+          : []),
+        ...(mode === 'active' && canUsePlateCalculator(menuExercise)
+          ? [
+              {
+                key: 'plates',
+                label: 'Plate Calculator',
+                icon: 'barbell-outline' as const,
+                onPress: () => onOpenPlates(menuExercise.id),
               },
             ]
           : []),
