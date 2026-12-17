@@ -9,6 +9,7 @@ import { Pressable, TextInput, View } from 'react-native';
 import { ExerciseAvatar, IconButton, Text } from '@/components/ui';
 import type { WorkoutExerciseWithInfo } from '@/db/repositories/workouts';
 import type { WorkoutSetRow } from '@/db/schema';
+import { usesPlateCalculator } from '@/domain/plates';
 import type { DistanceUnit, WeightUnit } from '@/domain/types';
 import { workingSetNumbers } from '@/components/SetTypeBadge';
 import { columnHeader, formatRest, matchPreviousSets, setColumns } from '@/domain/workout';
@@ -27,6 +28,8 @@ export interface ExerciseCardProps {
   defaultRestSeconds: number;
   onOpenMenu: (workoutExerciseId: string) => void;
   onOpenRest: (workoutExerciseId: string) => void;
+  /** Opens the plate calculator; the button only shows for plate-loaded (barbell) exercises. */
+  onOpenPlates?: (workoutExerciseId: string) => void;
   onAddSet: (workoutExerciseId: string) => void;
   onChangeNotes: (workoutExerciseId: string, notes: string | null) => void;
   onOpenSetOptions: SetRowProps['onOpenOptions'];
@@ -43,6 +46,9 @@ function ExerciseCardImpl(p: ExerciseCardProps) {
   const previous = useMemo(() => matchPreviousSets(sets, p.previousSets ?? []), [sets, p.previousSets]);
 
   const rest = ex.restSeconds ?? p.defaultRestSeconds;
+  const showPlates =
+    !!p.onOpenPlates && usesPlateCalculator({ equipment: ex.equipment, exerciseType: ex.exerciseType, name: ex.exerciseName });
+  const showRest = p.mode === 'active';
   const width = inputColWidth(columns.length);
 
   return (
@@ -86,18 +92,38 @@ function ExerciseCardImpl(p: ExerciseCardProps) {
           onCommit={(v) => p.onChangeNotes(ex.id, v)}
         />
 
-        {p.mode === 'active' ? (
-          <Pressable
-            onPress={() => p.onOpenRest(ex.id)}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' }}
-            hitSlop={6}
-            accessibilityRole="button"
-          >
-            <Ionicons name="timer-outline" size={16} color={t.colors.primary} />
-            <Text variant="label" color={t.colors.primary}>
-              Rest Timer: {formatRest(rest)}
-            </Text>
-          </Pressable>
+        {showRest || showPlates ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing(3) }}>
+            {showRest ? (
+              <Pressable
+                onPress={() => p.onOpenRest(ex.id)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+                hitSlop={6}
+                accessibilityRole="button"
+              >
+                <Ionicons name="timer-outline" size={16} color={t.colors.primary} />
+                <Text variant="label" color={t.colors.primary}>
+                  Rest Timer: {formatRest(rest)}
+                </Text>
+              </Pressable>
+            ) : (
+              <View />
+            )}
+            {showPlates ? (
+              <Pressable
+                onPress={() => p.onOpenPlates?.(ex.id)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel="Plate calculator"
+              >
+                <Ionicons name="barbell-outline" size={16} color={t.colors.primary} />
+                <Text variant="label" color={t.colors.primary}>
+                  Plates
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
         ) : null}
       </View>
 

@@ -9,6 +9,7 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text, type IconName } from '@/components/ui';
+import { useKeyboardOverlap } from '@/components/useKeyboardOverlap';
 import { useTheme } from '@/theme/AppProviders';
 
 export interface SheetOption {
@@ -29,6 +30,7 @@ export function ActionSheet({
   options = [],
   onClose,
   children,
+  avoidKeyboard,
 }: {
   visible: boolean;
   title?: string;
@@ -36,9 +38,13 @@ export function ActionSheet({
   options?: SheetOption[];
   onClose: () => void;
   children?: ReactNode;
+  /** Lift the sheet above the keyboard (for sheets with text fields). */
+  avoidKeyboard?: boolean;
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardOverlap(!!avoidKeyboard && visible);
+  const bottomPad = keyboard > 0 ? keyboard : insets.bottom;
   const pending = useRef<(() => void) | null>(null);
 
   const flush = () => {
@@ -74,7 +80,7 @@ export function ActionSheet({
             borderTopLeftRadius: t.radius.lg,
             borderTopRightRadius: t.radius.lg,
             paddingTop: t.spacing(2),
-            paddingBottom: insets.bottom + t.spacing(2),
+            paddingBottom: bottomPad + t.spacing(2),
             maxHeight: '80%',
           }}
         >

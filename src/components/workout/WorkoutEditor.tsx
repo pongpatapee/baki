@@ -5,7 +5,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 
 import { showAlert } from '@/components/dialog';
 import { setTypeColor } from '@/components/SetTypeBadge';
@@ -32,6 +32,7 @@ import { useSettings, useTheme } from '@/theme/AppProviders';
 
 import { ActionSheet, type SheetOption } from './ActionSheet';
 import { ExerciseCard } from './ExerciseCard';
+import { PlateCalculatorSheet } from './PlateCalculatorSheet';
 import { type SetValuesPatch } from './SetRow';
 import { setsOf, type WorkoutData } from './useWorkoutData';
 
@@ -67,6 +68,12 @@ export function WorkoutEditor({
   const [supersetFor, setSupersetFor] = useState<string | null>(null);
   const [setOptionsFor, setSetOptionsFor] = useState<string | null>(null);
   const [reorderOpen, setReorderOpen] = useState(false);
+  // The exercise stays set while the sheet fades out; `session` remounts its content on every open.
+  const [plates, setPlates] = useState<{ open: boolean; id: string | null; session: number }>({
+    open: false,
+    id: null,
+    session: 0,
+  });
 
   // Refs so the memoized row callbacks stay stable across data refreshes.
   const dataRef = useRef(data);
@@ -118,6 +125,11 @@ export function WorkoutEditor({
   const onOpenMenu = useCallback((id: string) => setMenuFor(id), []);
   const onOpenRest = useCallback((id: string) => setRestFor(id), []);
   const onOpenSetOptions = useCallback((id: string) => setSetOptionsFor(id), []);
+  const onOpenPlates = useCallback((id: string) => {
+    // Blur the set inputs first so a weight being typed is committed and shows in the calculator.
+    Keyboard.dismiss();
+    setPlates((p) => ({ open: true, id, session: p.session + 1 }));
+  }, []);
 
   const addExercises = () => {
     if (!workoutId) return;
@@ -255,6 +267,8 @@ export function WorkoutEditor({
       ]
     : [];
 
+  const platesExercise = exercises.find((e) => e.id === plates.id) ?? null;
+
   const moveExercise = (index: number, delta: number) => {
     if (!workoutId) return;
     const ids = exercises.map((e) => e.id);
@@ -286,6 +300,7 @@ export function WorkoutEditor({
             defaultRestSeconds={settings.defaultRestSeconds}
             onOpenMenu={onOpenMenu}
             onOpenRest={onOpenRest}
+            onOpenPlates={mode === 'active' ? onOpenPlates : undefined}
             onAddSet={onAddSet}
             onChangeNotes={onChangeNotes}
             onOpenSetOptions={onOpenSetOptions}
@@ -364,6 +379,13 @@ export function WorkoutEditor({
           </View>
         ) : null}
       </ActionSheet>
+      <PlateCalculatorSheet
+        visible={plates.open && !!platesExercise}
+        session={plates.session}
+        exercise={platesExercise}
+        sets={platesExercise ? setsOf(data, platesExercise.id) : []}
+        onClose={() => setPlates((p) => ({ ...p, open: false }))}
+      />
       <ActionSheet visible={reorderOpen} title="Reorder Exercises" onClose={() => setReorderOpen(false)}>
         {exercises.map((e, i) => (
           <View

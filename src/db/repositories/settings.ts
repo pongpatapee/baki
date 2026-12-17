@@ -23,6 +23,8 @@ export interface Settings {
   barWeightKg: number;
   /** Plates available (per side), in kg, for the plate calculator. */
   availablePlatesKg: number[];
+  /** Per-exercise bar weight in kg (trap bar, EZ bar, Smith machine), keyed by exercise id. */
+  exerciseBarWeightsKg: Record<string, number>;
   /** Version of the bundled exercise library last applied to this database. */
   exerciseSeedVersion: number;
 }
@@ -36,6 +38,7 @@ export const DEFAULT_SETTINGS: Settings = {
   keepAwake: true,
   barWeightKg: 20,
   availablePlatesKg: [25, 20, 15, 10, 5, 2.5, 1.25],
+  exerciseBarWeightsKg: {},
   exerciseSeedVersion: 0,
 };
 
