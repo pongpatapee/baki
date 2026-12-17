@@ -9,7 +9,7 @@ import { Pressable, TextInput, View } from 'react-native';
 import { ExerciseAvatar, IconButton, Text } from '@/components/ui';
 import type { WorkoutExerciseWithInfo } from '@/db/repositories/workouts';
 import type { WorkoutSetRow } from '@/db/schema';
-import type { DistanceUnit, WeightUnit } from '@/domain/types';
+import type { DistanceUnit, PrKind, WeightUnit } from '@/domain/types';
 import { workingSetNumbers } from '@/components/SetTypeBadge';
 import { columnHeader, formatRest, matchPreviousSets, setColumns } from '@/domain/workout';
 import { useTheme } from '@/theme/AppProviders';
@@ -20,12 +20,16 @@ export interface ExerciseCardProps {
   exercise: WorkoutExerciseWithInfo;
   sets: WorkoutSetRow[];
   previousSets: WorkoutSetRow[] | undefined;
+  /** PR kinds per set id (live PRs); undefined until the baseline has loaded. */
+  prs: ReadonlyMap<string, PrKind[]> | undefined;
   supersetColor: string | null;
   mode: 'active' | 'edit';
   weightUnit: WeightUnit;
   distanceUnit: DistanceUnit;
   defaultRestSeconds: number;
   onOpenMenu: (workoutExerciseId: string) => void;
+  /** Long-pressing the exercise header opens reorder mode (like Hevy). */
+  onLongPress?: () => void;
   onOpenRest: (workoutExerciseId: string) => void;
   onAddSet: (workoutExerciseId: string) => void;
   onChangeNotes: (workoutExerciseId: string, notes: string | null) => void;
@@ -34,6 +38,8 @@ export interface ExerciseCardProps {
   onChangeValues: SetRowProps['onChangeValues'];
   onRemoveSet: SetRowProps['onRemove'];
 }
+
+const NO_PRS: readonly PrKind[] = [];
 
 function ExerciseCardImpl(p: ExerciseCardProps) {
   const t = useTheme();
@@ -61,7 +67,10 @@ function ExerciseCardImpl(p: ExerciseCardProps) {
           <Pressable
             style={{ flex: 1 }}
             onPress={() => router.push(`/exercise/${ex.exerciseId}`)}
+            onLongPress={p.onLongPress}
+            delayLongPress={300}
             accessibilityRole="link"
+            accessibilityHint={p.onLongPress ? 'Hold to reorder exercises' : undefined}
           >
             <Text weight="700" color={t.colors.link} numberOfLines={2}>
               {ex.exerciseName}
@@ -126,6 +135,7 @@ function ExerciseCardImpl(p: ExerciseCardProps) {
           exerciseType={ex.exerciseType}
           columns={columns}
           previous={previous[i] ?? null}
+          prKinds={(s.completedAt != null && p.prs?.get(s.id)) || NO_PRS}
           weightUnit={p.weightUnit}
           distanceUnit={p.distanceUnit}
           onOpenOptions={p.onOpenSetOptions}

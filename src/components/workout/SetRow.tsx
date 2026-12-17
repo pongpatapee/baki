@@ -13,7 +13,7 @@ import { DurationCell } from '@/components/DurationCell';
 import { SetTypeBadge } from '@/components/SetTypeBadge';
 import { Text } from '@/components/ui';
 import type { WorkoutSetRow } from '@/db/schema';
-import type { DistanceUnit, ExerciseType, WeightUnit } from '@/domain/types';
+import { PR_KIND_LABELS, type DistanceUnit, type ExerciseType, type PrKind, type WeightUnit } from '@/domain/types';
 import {
   displayWeight,
   formatDuration,
@@ -93,6 +93,8 @@ export interface SetRowProps {
   exerciseType: ExerciseType;
   columns: SetColumn[];
   previous: WorkoutSetRow | null;
+  /** PRs this (completed) set currently holds in the workout; empty when none. */
+  prKinds: readonly PrKind[];
   weightUnit: WeightUnit;
   distanceUnit: DistanceUnit;
   onOpenOptions: (setId: string) => void;
@@ -207,9 +209,36 @@ function SetRowImpl(p: SetRowProps) {
           onPress={copyPrevious}
           disabled={!p.previous}
           accessibilityLabel={p.previous ? `Previous ${prevLabel}, tap to copy` : 'No previous set'}
-          style={{ flex: 1, paddingHorizontal: t.spacing(2) }}
+          style={{
+            flex: 1,
+            paddingHorizontal: t.spacing(2),
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 4,
+          }}
         >
-          <Text variant="label" faint numberOfLines={1} align="center" weight="500">
+          {p.prKinds.length > 0 ? (
+            <View
+              accessible
+              accessibilityLabel={`Personal record: ${p.prKinds.map((k) => PR_KIND_LABELS[k]).join(', ')}`}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 2,
+                paddingHorizontal: 5,
+                paddingVertical: 1,
+                borderRadius: t.radius.chip,
+                backgroundColor: t.colors.prMuted,
+              }}
+            >
+              <Ionicons name="trophy" size={11} color={t.colors.pr} />
+              <Text variant="caption" weight="700" color={t.colors.pr}>
+                {p.prKinds.length > 1 ? `${p.prKinds.length} PRs` : 'PR'}
+              </Text>
+            </View>
+          ) : null}
+          <Text variant="label" faint numberOfLines={1} align="center" weight="500" style={{ flexShrink: 1 }}>
             {prevLabel}
           </Text>
         </Pressable>
@@ -308,6 +337,7 @@ export const SetRow = memo(SetRowImpl, (a, b) => {
   return (
     sameSet(a.set, b.set) &&
     sameSet(a.previous, b.previous) &&
+    a.prKinds.join() === b.prKinds.join() &&
     a.workingNumber === b.workingNumber &&
     a.exerciseType === b.exerciseType &&
     a.columns.join() === b.columns.join() &&

@@ -1,10 +1,11 @@
 import { router, useNavigation } from 'expo-router';
 import { useCallback, useLayoutEffect } from 'react';
-import { FlatList, View } from 'react-native';
+import { FlatList } from 'react-native';
 
 import { ExerciseFilterBar } from '@/components/exercises/ExerciseFilterBar';
 import { ExerciseListRow } from '@/components/exercises/ExerciseListRow';
 import { useExerciseLibrary } from '@/components/exercises/useExerciseLibrary';
+import { KeyboardAvoidingRoot } from '@/components/keyboard';
 import { Button, Divider, EmptyState, IconButton, Loading, Text } from '@/components/ui';
 import type { ExerciseRow } from '@/db/schema';
 import { useTheme } from '@/theme/AppProviders';
@@ -40,7 +41,7 @@ export default function ExercisesTab() {
   const filtered = lib.query.trim() !== '' || lib.muscle != null || lib.equipment != null;
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.colors.background }}>
+    <KeyboardAvoidingRoot style={{ backgroundColor: t.colors.background }}>
       <ExerciseFilterBar lib={lib} />
       <FlatList
         data={lib.results}
@@ -74,6 +75,6 @@ export default function ExercisesTab() {
         }
         contentContainerStyle={{ paddingBottom: t.spacing(12) }}
       />
-    </View>
+    </KeyboardAvoidingRoot>
   );
 }

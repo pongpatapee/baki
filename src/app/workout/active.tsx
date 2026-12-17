@@ -8,6 +8,7 @@ import { useEffect, useRef } from 'react';
 import { Keyboard, View } from 'react-native';
 
 import { confirmDialog, showAlert } from '@/components/dialog';
+import { KeyboardAvoidingRoot } from '@/components/keyboard';
 import { Button, EmptyState, IconButton, Loading, SafeArea, Text } from '@/components/ui';
 import { KeepAwakeWhileWorkout } from '@/components/workout/KeepAwake';
 import { REST_BAR_HEIGHT, RestTimerBar } from '@/components/workout/RestTimerBar';
@@ -150,7 +151,7 @@ function ActiveWorkout({ workout }: { workout: WorkoutRow }) {
   };
 
   return (
-    <SafeArea edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.colors.background }}>
+    <SafeArea edges={['top']} style={{ flex: 1, backgroundColor: t.colors.background }}>
       <KeepAwakeWhileWorkout />
       <View
         style={{
@@ -170,30 +171,33 @@ function ActiveWorkout({ workout }: { workout: WorkoutRow }) {
         <Button title="Finish" variant="success" size="sm" onPress={finish} />
       </View>
 
-      <WorkoutEditor
-        data={data}
-        previousSets={previous}
-        mode="active"
-        bottomInset={restRunning ? REST_BAR_HEIGHT : 0}
-        header={
-          <View style={{ gap: t.spacing(3), paddingHorizontal: t.spacing(1), paddingBottom: t.spacing(1) }}>
-            <TitleField workout={workout} />
-            {totals ? (
-              <WorkoutStats
-                durationS={totals.durationS}
-                volumeKg={totals.volumeKg}
-                setCount={totals.setCount}
-                weightUnit={settings.weightUnit}
-                live
-                startedAt={workout.startedAt}
-              />
-            ) : null}
-            <NotesField workout={workout} />
-          </View>
-        }
-        footer={<Button title="Discard Workout" variant="danger" icon="trash-outline" onPress={discard} />}
-      />
-      <RestTimerBar />
+      {/* The editor and the rest-timer bar end at the keyboard's top edge while it is open. */}
+      <KeyboardAvoidingRoot safeBottom>
+        <WorkoutEditor
+          data={data}
+          previousSets={previous}
+          mode="active"
+          bottomInset={restRunning ? REST_BAR_HEIGHT : 0}
+          header={
+            <View style={{ gap: t.spacing(3), paddingHorizontal: t.spacing(1), paddingBottom: t.spacing(1) }}>
+              <TitleField workout={workout} />
+              {totals ? (
+                <WorkoutStats
+                  durationS={totals.durationS}
+                  volumeKg={totals.volumeKg}
+                  setCount={totals.setCount}
+                  weightUnit={settings.weightUnit}
+                  live
+                  startedAt={workout.startedAt}
+                />
+              ) : null}
+              <NotesField workout={workout} />
+            </View>
+          }
+          footer={<Button title="Discard Workout" variant="danger" icon="trash-outline" onPress={discard} />}
+        />
+        <RestTimerBar />
+      </KeyboardAvoidingRoot>
     </SafeArea>
   );
 }

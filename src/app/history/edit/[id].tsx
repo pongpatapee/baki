@@ -8,6 +8,7 @@ import { Keyboard, View } from 'react-native';
 
 import { showAlert } from '@/components/dialog';
 import { DurationCell } from '@/components/DurationCell';
+import { KeyboardAvoidingRoot } from '@/components/keyboard';
 import { Button, EmptyState, Loading, Row, Text, TextField } from '@/components/ui';
 import { usePreviousSets, useWorkoutData } from '@/components/workout/useWorkoutData';
 import { WorkoutEditor } from '@/components/workout/WorkoutEditor';
@@ -74,7 +75,7 @@ export default function EditWorkoutScreen() {
           <EmptyState icon="alert-circle-outline" title="Workout not found" />
         </View>
       ) : (
-        <View style={{ flex: 1, backgroundColor: t.colors.background }}>
+        <KeyboardAvoidingRoot safeBottom style={{ backgroundColor: t.colors.background }}>
           <WorkoutEditor
             data={data}
             previousSets={previous}
@@ -88,7 +89,7 @@ export default function EditWorkoutScreen() {
               </View>
             }
           />
-        </View>
+        </KeyboardAvoidingRoot>
       )}
     </>
   );

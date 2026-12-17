@@ -127,6 +127,39 @@ export function computePrProgression(type: ExerciseType, sets: readonly PrSetInp
   return events;
 }
 
+/**
+ * The PRs a single workout sets, given the best value per kind from every earlier workout
+ * (`priorBests`, e.g. from personal_records). Used to show PRs live, while the workout is still
+ * being logged. Follows the same rules as `computePrProgression`, so what shows during the workout
+ * is what the finished workout records: per kind, the workout's best set (the first one reaching
+ * it) is a PR when it beats the prior best, or when there is no prior best.
+ *
+ * `sets` are the workout's completed sets in input order. Returns the PR kinds per set id.
+ */
+export function workoutPrs(
+  type: ExerciseType,
+  priorBests: ReadonlyMap<PrKind, number>,
+  sets: readonly Pick<PrSetInput, 'setId' | 'setType' | 'weightKg' | 'reps' | 'durationS' | 'distanceM'>[],
+): Map<string, PrKind[]> {
+  const out = new Map<string, PrKind[]>();
+  for (const kind of prKindsForType(type)) {
+    let top: { value: number; setId: string } | null = null;
+    for (const s of sets) {
+      if (s.setType === 'warmup') continue;
+      const v = prValue(kind, s);
+      if (v == null) continue;
+      if (!top || v > top.value + EPSILON) top = { value: v, setId: s.setId };
+    }
+    if (!top) continue;
+    const prior = priorBests.get(kind);
+    if (prior !== undefined && top.value <= prior + EPSILON) continue;
+    const kinds = out.get(top.setId) ?? [];
+    kinds.push(kind);
+    out.set(top.setId, kinds);
+  }
+  return out;
+}
+
 /** The latest (= best) record per kind from a progression. */
 export function currentBests<T extends { kind: PrKind; value: number }>(events: readonly T[]): Map<PrKind, T> {
   const out = new Map<PrKind, T>();

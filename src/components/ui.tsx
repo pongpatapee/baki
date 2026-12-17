@@ -8,7 +8,6 @@ import type { ComponentProps, ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text as RNText,
   TextInput,
@@ -23,6 +22,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 
+import { KeyboardAvoidingRoot, KeyboardAwareScrollView } from '@/components/keyboard';
 import { EXERCISE_IMAGES } from '@/db/seed/exerciseImages';
 import { useTheme } from '@/theme/AppProviders';
 
@@ -117,15 +117,21 @@ export function Screen({
   const t = useTheme();
   const pad = padded ? { padding: t.spacing(4) } : null;
   return (
-    <SafeArea edges={edges} style={[{ flex: 1, backgroundColor: t.colors.background }, style]}>
+    <SafeArea
+      edges={scroll ? edges.filter((e) => e !== 'bottom') : edges}
+      style={[{ flex: 1, backgroundColor: t.colors.background }, style]}
+    >
       {scroll ? (
-        <ScrollView
-          contentContainerStyle={[pad, { paddingBottom: t.spacing(12) }, contentContainerStyle]}
-          keyboardShouldPersistTaps={keyboardShouldPersistTaps}
-          keyboardDismissMode="on-drag"
-        >
-          {children}
-        </ScrollView>
+        // The keyboard covers the bottom safe area, so the root pads it only while the keyboard is closed.
+        <KeyboardAvoidingRoot safeBottom={edges.includes('bottom')}>
+          <KeyboardAwareScrollView
+            contentContainerStyle={[pad, { paddingBottom: t.spacing(12) }, contentContainerStyle]}
+            keyboardShouldPersistTaps={keyboardShouldPersistTaps}
+            keyboardDismissMode="on-drag"
+          >
+            {children}
+          </KeyboardAwareScrollView>
+        </KeyboardAvoidingRoot>
       ) : (
         <View style={[{ flex: 1 }, pad]}>{children}</View>
       )}

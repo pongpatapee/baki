@@ -1,4 +1,4 @@
-import { computePrProgression, currentBests, prKindsForType, repMaxTable, type PrSetInput } from '@/domain/prs';
+import { computePrProgression, currentBests, prKindsForType, repMaxTable, workoutPrs, type PrSetInput } from '@/domain/prs';
 
 let n = 0;
 function set(workoutId: string, weightKg: number | null, reps: number | null, extra: Partial<PrSetInput> = {}): PrSetInput {
@@ -99,5 +99,57 @@ describe('repMaxTable', () => {
     const t = repMaxTable([set('w1', 40, 20)], 12);
     expect(t[11]!.weightKg).toBe(40);
     expect(t[0]!.weightKg).toBe(40);
+  });
+});
+
+describe('workoutPrs', () => {
+  const kinds = (m: Map<string, string[]>, id: string) => m.get(id) ?? [];
+
+  it('credits the workout best when it beats the prior best', () => {
+    const a = set('w', 100, 5);
+    const b = set('w', 105, 3);
+    const prior = new Map([
+      ['heaviest_weight', 102],
+      ['best_e1rm', 200],
+      ['best_set_volume', 490],
+    ] as const);
+    const out = workoutPrs('weight_reps', prior, [a, b]);
+    expect(kinds(out, a.setId)).toEqual(['best_set_volume']);
+    expect(kinds(out, b.setId)).toEqual(['heaviest_weight']);
+  });
+
+  it('ignores ties, warm-ups, and sets with no value', () => {
+    const warm = set('w', 200, 1, { setType: 'warmup' });
+    const tie = set('w', 100, 1);
+    const empty = set('w', null, null);
+    const out = workoutPrs('weight_reps', new Map([['heaviest_weight', 100]]), [warm, tie, empty]);
+    expect(kinds(out, warm.setId)).toEqual([]);
+    expect(kinds(out, tie.setId)).not.toContain('heaviest_weight');
+    expect(kinds(out, empty.setId)).toEqual([]);
+  });
+
+  it('treats every kind as a PR when there is no history', () => {
+    const a = set('w', 60, 10);
+    expect(kinds(workoutPrs('weight_reps', new Map(), [a]), a.setId)).toEqual(prKindsForType('weight_reps'));
+  });
+
+  it('moves the badge to a later, better set and credits the first set reaching the best', () => {
+    const a = set('w', 100, 5);
+    const b = set('w', 110, 5);
+    const c = set('w', 110, 5);
+    const out = workoutPrs('weight_reps', new Map([['heaviest_weight', 90]]), [a, b, c]);
+    expect(kinds(out, a.setId)).toEqual([]);
+    expect(kinds(out, b.setId)).toContain('heaviest_weight');
+    expect(kinds(out, c.setId)).toEqual([]);
+  });
+
+  it('matches what computePrProgression records for the workout', () => {
+    const history = [set('h1', 80, 8), set('h2', 90, 5)];
+    const current = [set('cur', 85, 10), set('cur', 95, 2)];
+    const recorded = computePrProgression('weight_reps', [...history, ...current]).filter((e) => e.workoutId === 'cur');
+    const prior = currentBests(computePrProgression('weight_reps', history));
+    const live = workoutPrs('weight_reps', new Map([...prior].map(([k, e]) => [k, e.value])), current);
+    const flat = [...live].flatMap(([setId, ks]) => ks.map((kind) => `${setId}:${kind}`)).sort();
+    expect(flat).toEqual(recorded.map((e) => `${e.setId}:${e.kind}`).sort());
   });
 });

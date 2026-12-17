@@ -141,8 +141,8 @@ function Row({
       {art ? (
         <View
           style={{
-            width: 48,
-            height: 48,
+            width: 56,
+            height: 56,
             borderRadius: t.radius.md,
             backgroundColor: t.colors.surfaceAlt,
             borderWidth: 2,

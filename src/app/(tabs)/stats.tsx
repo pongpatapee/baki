@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { BarChart, shortDate } from '@/components/charts';
+import { ActivityGraph } from '@/components/stats/ActivityGraph';
 import { formatPrValue, longDate } from '@/components/stats/format';
 import { MuscleBars } from '@/components/stats/MuscleBars';
 import { RangeChips } from '@/components/stats/RangeChips';
@@ -95,6 +96,9 @@ export default function StatsTab() {
 
   return (
     <Screen scroll>
+      <ActivityGraph workouts={all.data!.workouts} sets={all.data!.sets} nowMs={all.data!.loadedAt} />
+
+      <View style={{ height: t.spacing(4) }} />
       <RangeChips value={range} onChange={setRange} ranges={['1M', '3M', '6M', '1Y', 'ALL']} />
 
       <Card style={{ marginTop: t.spacing(4), gap: t.spacing(4) }}>

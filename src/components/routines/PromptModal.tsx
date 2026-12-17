@@ -6,9 +6,10 @@
  *   return <>{...}{prompt.element}</>;
  */
 import { useCallback, useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Button, Row, Text, TextField } from '@/components/ui';
+import { useKeyboardOverlap } from '@/components/useKeyboardOverlap';
 import { useTheme } from '@/theme/AppProviders';
 
 export interface PromptRequest {
@@ -32,6 +33,12 @@ export function usePrompt(): { show: (req: PromptRequest) => void; element: Reac
 function PromptDialog({ request, onClose }: { request: PromptRequest | null; onClose: () => void }) {
   const t = useTheme();
   const [value, setValue] = useState(request?.initialValue ?? '');
+  // iOS: the dialog centres itself in the space above the keyboard. Android: a Modal is its own
+  // edge-to-edge window, which neither resizes for the keyboard nor reliably reports it, so the
+  // dialog sits in the top part of the screen, clear of any keyboard.
+  const keyboardOverlap = useKeyboardOverlap();
+  const { height } = useWindowDimensions();
+  const android = Platform.OS === 'android';
   const submit = () => {
     const v = value.trim();
     if (!v || !request) return;
@@ -40,9 +47,14 @@ function PromptDialog({ request, onClose }: { request: PromptRequest | null; onC
   };
   return (
     <Modal visible={request != null} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{ flex: 1, justifyContent: 'center', padding: t.spacing(6) }}
+      <View
+        style={{
+          flex: 1,
+          justifyContent: android ? 'flex-start' : 'center',
+          padding: t.spacing(6),
+          paddingTop: android ? Math.round(height * 0.14) : t.spacing(6),
+          paddingBottom: t.spacing(6) + (android ? 0 : keyboardOverlap),
+        }}
       >
         <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: t.colors.overlay }]} onPress={onClose} />
         <View
@@ -71,7 +83,7 @@ function PromptDialog({ request, onClose }: { request: PromptRequest | null; onC
             <Button title={request?.confirmLabel ?? 'Save'} onPress={submit} disabled={!value.trim()} />
           </Row>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }

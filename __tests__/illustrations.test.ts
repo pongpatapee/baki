@@ -13,8 +13,20 @@ describe('muscle illustrations', () => {
   it('highlights only the selected group', () => {
     for (const m of MAPPED_MUSCLES) expect(muscleSvg(m, COLORS)).toContain('fill="#FF0000"');
     expect(muscleSvg(null, COLORS)).not.toContain('#FF0000');
-    // Full body fills everything except the two heads.
-    expect(muscleSvg('full_body', COLORS).match(/fill="#111111"/g)).toHaveLength(2);
+    // Full body fills everything except the head.
+    expect(muscleSvg('full_body', COLORS).match(/fill="#111111"/g)).toHaveLength(1);
+  });
+
+  it('zooms in on the selected group with a square view box', () => {
+    const viewBox = (svg: string) => svg.match(/viewBox="([^"]+)"/)![1]!.split(' ').map(Number);
+    for (const m of MAPPED_MUSCLES) {
+      const [, , w, h] = viewBox(muscleSvg(m, COLORS));
+      expect(w).toBe(h);
+      // Smaller than the whole 210-unit figure, so the muscle is readable at thumbnail size.
+      expect(w).toBeLessThan(210);
+    }
+    // Calves sit low on the figure, chest high.
+    expect(viewBox(muscleSvg('calves', COLORS))[1]).toBeGreaterThan(viewBox(muscleSvg('chest', COLORS))[1]!);
   });
 });
 

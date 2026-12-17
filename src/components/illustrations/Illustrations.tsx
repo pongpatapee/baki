@@ -23,12 +23,12 @@ function SvgCanvas({ svg, size }: { svg: string; size: number }) {
 }
 
 /**
- * Front and back anatomy figures with `muscle` highlighted. Cardio and Other have no body region,
- * so they get a line icon instead. `null` shows the figures with nothing highlighted.
+ * An anatomy figure zoomed in on `muscle`, highlighted. Cardio and Other have no body region, so
+ * they get a line icon instead. `null` shows the upper body with nothing highlighted.
  */
 export function MuscleIllustration({
   muscle,
-  size = 44,
+  size = 52,
   background,
 }: {
   muscle: MuscleGroup | null;

@@ -5,11 +5,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { showAlert } from '@/components/dialog';
+import { ReorderSheet } from '@/components/ReorderSheet';
+import { KeyboardAwareScrollView } from '@/components/keyboard';
 import { setTypeColor } from '@/components/SetTypeBadge';
-import { Button, IconButton, Text } from '@/components/ui';
+import { Button, Text } from '@/components/ui';
 import {
   addExercisesToWorkout,
   addSet,
@@ -24,7 +26,8 @@ import {
   updateWorkoutExercise,
 } from '@/db/repositories/workouts';
 import type { WorkoutSetRow } from '@/db/schema';
-import { SET_TYPE_LABELS, SET_TYPES } from '@/domain/types';
+import { workoutPrs } from '@/domain/prs';
+import { SET_TYPE_LABELS, SET_TYPES, type PrKind } from '@/domain/types';
 import { formatRest, REST_PRESETS } from '@/domain/workout';
 import { startRestTimer } from '@/stores/restTimer';
 import { pickExercises } from '@/stores/exercisePicker';
@@ -32,10 +35,36 @@ import { useSettings, useTheme } from '@/theme/AppProviders';
 
 import { ActionSheet, type SheetOption } from './ActionSheet';
 import { ExerciseCard } from './ExerciseCard';
+import { PrToast, type PrToastItem } from './PrToast';
 import { type SetValuesPatch } from './SetRow';
-import { setsOf, type WorkoutData } from './useWorkoutData';
+import { setsOf, usePriorBests, type WorkoutData } from './useWorkoutData';
 
 const RPE_VALUES = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
+
+/**
+ * Live PRs per exercise id, then per set id. An exercise can appear in more than one card; like the
+ * stored records, all of its completed sets in the workout count together, in card then set order.
+ * `override` replaces one set (a set being checked off, before the write comes back).
+ */
+function livePrs(
+  data: WorkoutData,
+  priorBests: ReadonlyMap<string, ReadonlyMap<PrKind, number>>,
+  override?: WorkoutSetRow,
+): Map<string, Map<string, PrKind[]>> {
+  const byExercise = new Map<string, { type: WorkoutData['exercises'][number]['exerciseType']; sets: WorkoutSetRow[] }>();
+  for (const e of data.exercises) {
+    if (!priorBests.has(e.exerciseId)) continue;
+    const entry = byExercise.get(e.exerciseId) ?? { type: e.exerciseType, sets: [] };
+    for (const s of setsOf(data, e.id)) entry.sets.push(override && s.id === override.id ? override : s);
+    byExercise.set(e.exerciseId, entry);
+  }
+  const out = new Map<string, Map<string, PrKind[]>>();
+  for (const [exerciseId, { type, sets }] of byExercise) {
+    const completed = sets.filter((s) => s.completedAt != null).map((s) => ({ ...s, setId: s.id }));
+    out.set(exerciseId, workoutPrs(type, priorBests.get(exerciseId)!, completed));
+  }
+  return out;
+}
 
 function reportError(e: unknown) {
   showAlert('Something went wrong', e instanceof Error ? e.message : String(e));
@@ -54,7 +83,7 @@ export function WorkoutEditor({
   mode: 'active' | 'edit';
   header?: ReactNode;
   footer?: ReactNode;
-  /** Extra scroll padding (e.g. for the rest timer bar). */
+  /** Extra scroll padding at the bottom (e.g. the bottom safe area). */
   bottomInset?: number;
 }) {
   const t = useTheme();
@@ -68,13 +97,26 @@ export function WorkoutEditor({
   const [setOptionsFor, setSetOptionsFor] = useState<string | null>(null);
   const [reorderOpen, setReorderOpen] = useState(false);
 
+  // ----- live PRs -----
+  const priorBests = usePriorBests(
+    workoutId,
+    data.workout?.startedAt,
+    exercises.map((e) => e.exerciseId),
+  );
+  /** PR kinds per set id, per exercise id. Missing until that exercise's baseline loads. */
+  const prsByExercise = useMemo(() => livePrs(data, priorBests), [data, priorBests]);
+  const [toast, setToast] = useState<PrToastItem | null>(null);
+  const dismissToast = useCallback(() => setToast(null), []);
+
   // Refs so the memoized row callbacks stay stable across data refreshes.
   const dataRef = useRef(data);
   const restRef = useRef({ mode, defaultRest: settings.defaultRestSeconds });
+  const priorBestsRef = useRef<Map<string, Map<PrKind, number>>>(new Map());
   useLayoutEffect(() => {
     dataRef.current = data;
     restRef.current = { mode, defaultRest: settings.defaultRestSeconds };
-  }, [data, mode, settings.defaultRestSeconds]);
+    priorBestsRef.current = priorBests;
+  }, [data, mode, settings.defaultRestSeconds, priorBests]);
 
   const supersetColors = useMemo(() => {
     const palette = t.colors.chart.slice(1);
@@ -90,9 +132,26 @@ export function WorkoutEditor({
   const onToggleComplete = useCallback((set: WorkoutSetRow, completed: boolean, values: SetValuesPatch) => {
     setSetCompleted(set.id, completed, values).catch(reportError);
     if (!completed) return;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    if (restRef.current.mode !== 'active') return;
     const we = dataRef.current.exercises.find((e) => e.id === set.workoutExerciseId);
+    // Announce a PR the moment the set that sets it is checked off (computed from the values being
+    // saved, since the database write hasn't come back through the live query yet).
+    const kinds =
+      we && restRef.current.mode === 'active'
+        ? livePrs(dataRef.current, priorBestsRef.current, {
+            ...set,
+            ...values,
+            completedAt: set.completedAt ?? Date.now(),
+          })
+            .get(we.exerciseId)
+            ?.get(set.id)
+        : undefined;
+    if (we && kinds?.length) {
+      setToast({ id: `${set.id}:${Date.now()}`, exerciseName: we.exerciseName, values, kinds });
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    } else {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    }
+    if (restRef.current.mode !== 'active') return;
     const seconds = we?.restSeconds ?? restRef.current.defaultRest;
     startRestTimer(seconds, set.workoutExerciseId);
   }, []);
@@ -255,21 +314,34 @@ export function WorkoutEditor({
       ]
     : [];
 
-  const moveExercise = (index: number, delta: number) => {
-    if (!workoutId) return;
-    const ids = exercises.map((e) => e.id);
-    const j = index + delta;
-    if (j < 0 || j >= ids.length) return;
-    [ids[index], ids[j]] = [ids[j]!, ids[index]!];
-    void Haptics.selectionAsync().catch(() => {});
-    reorderWorkoutExercises(workoutId, ids).catch(reportError);
-  };
+  const reorderItems = useMemo(
+    () =>
+      exercises.map((e) => {
+        const sets = setsOf(data, e.id).length;
+        return {
+          id: e.id,
+          title: e.exerciseName,
+          subtitle: `${sets} ${sets === 1 ? 'set' : 'sets'}${e.supersetGroup ? ' · Superset' : ''}`,
+          exerciseId: e.exerciseId,
+          color: e.supersetGroup ? supersetColors.get(e.supersetGroup) : null,
+        };
+      }),
+    [exercises, data, supersetColors],
+  );
+  const onReorder = useCallback(
+    (ids: string[]) => {
+      if (workoutId) reorderWorkoutExercises(workoutId, ids).catch(reportError);
+    },
+    [workoutId],
+  );
+  const openReorder = useCallback(() => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    setReorderOpen(true);
+  }, []);
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
+    <View style={{ flex: 1 }}>
+      <KeyboardAwareScrollView
         contentContainerStyle={{ padding: t.spacing(3), gap: t.spacing(3), paddingBottom: t.spacing(10) + bottomInset }}
       >
         {header}
@@ -279,12 +351,14 @@ export function WorkoutEditor({
             exercise={e}
             sets={setsOf(data, e.id)}
             previousSets={previousSets.get(e.exerciseId)}
+            prs={prsByExercise.get(e.exerciseId)}
             supersetColor={e.supersetGroup ? (supersetColors.get(e.supersetGroup) ?? null) : null}
             mode={mode}
             weightUnit={settings.weightUnit}
             distanceUnit={settings.distanceUnit}
             defaultRestSeconds={settings.defaultRestSeconds}
             onOpenMenu={onOpenMenu}
+            onLongPress={exercises.length > 1 ? openReorder : undefined}
             onOpenRest={onOpenRest}
             onAddSet={onAddSet}
             onChangeNotes={onChangeNotes}
@@ -305,7 +379,8 @@ export function WorkoutEditor({
         ) : null}
         <Button title="Add Exercises" icon="add" onPress={addExercises} />
         {footer}
-      </ScrollView>
+      </KeyboardAwareScrollView>
+      <PrToast item={toast} onDismiss={dismissToast} />
 
       <ActionSheet
         visible={!!menuExercise}
@@ -364,39 +439,12 @@ export function WorkoutEditor({
           </View>
         ) : null}
       </ActionSheet>
-      <ActionSheet visible={reorderOpen} title="Reorder Exercises" onClose={() => setReorderOpen(false)}>
-        {exercises.map((e, i) => (
-          <View
-            key={e.id}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              paddingHorizontal: t.spacing(5),
-              paddingVertical: t.spacing(1.5),
-              gap: t.spacing(2),
-            }}
-          >
-            {e.supersetGroup ? (
-              <View
-                style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: supersetColors.get(e.supersetGroup) }}
-              />
-            ) : null}
-            <Text style={{ flex: 1 }} numberOfLines={1} weight="500">
-              {e.exerciseName}
-            </Text>
-            <IconButton icon="chevron-up" accessibilityLabel="Move up" disabled={i === 0} onPress={() => moveExercise(i, -1)} />
-            <IconButton
-              icon="chevron-down"
-              accessibilityLabel="Move down"
-              disabled={i === exercises.length - 1}
-              onPress={() => moveExercise(i, 1)}
-            />
-          </View>
-        ))}
-        <View style={{ padding: t.spacing(4) }}>
-          <Button title="Done" variant="secondary" onPress={() => setReorderOpen(false)} />
-        </View>
-      </ActionSheet>
-    </KeyboardAvoidingView>
+      <ReorderSheet
+        visible={reorderOpen}
+        items={reorderItems}
+        onReorder={onReorder}
+        onClose={() => setReorderOpen(false)}
+      />
+    </View>
   );
 }

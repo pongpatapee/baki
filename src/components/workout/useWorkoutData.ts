@@ -5,7 +5,7 @@
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useEffect, useMemo, useState } from 'react';
 
-import { getPersonalRecordsForWorkout } from '@/db/repositories/personalRecords';
+import { getPersonalRecordsForWorkout, getPriorBests } from '@/db/repositories/personalRecords';
 import {
   getPreviousSetsForExercise,
   workoutExercisesQuery,
@@ -15,6 +15,7 @@ import {
   type WorkoutExerciseWithInfo,
 } from '@/db/repositories/workouts';
 import type { PersonalRecordRow, WorkoutRow, WorkoutSetRow } from '@/db/schema';
+import type { PrKind } from '@/domain/types';
 import { summarizeWorkout, type WorkoutTotals } from '@/domain/workout';
 
 export interface WorkoutData {
@@ -120,3 +121,41 @@ export function useWorkoutPrs(workoutId: string | null | undefined): PersonalRec
   }, [workoutId, trigger.data]);
   return prs;
 }
+
+/**
+ * Best value per PR kind from earlier workouts, per exercise id: the baseline for showing PRs live
+ * while logging. Loaded once per exercise, and again for every exercise when the workout's start
+ * time changes (which changes which workouts count as earlier).
+ */
+export function usePriorBests(
+  workoutId: string | null | undefined,
+  startedAt: number | null | undefined,
+  exerciseIds: string[],
+): Map<string, Map<PrKind, number>> {
+  const base = workoutId && startedAt != null ? `${workoutId}@${startedAt}` : null;
+  const [state, setState] = useState<{ base: string | null; map: Map<string, Map<PrKind, number>> }>(() => ({
+    base,
+    map: new Map(),
+  }));
+  const map = state.base === base ? state.map : EMPTY_BESTS;
+  const key = [...new Set(exerciseIds)].sort().join(',');
+  useEffect(() => {
+    if (!workoutId || !base) return;
+    let cancelled = false;
+    const missing = (key ? key.split(',') : []).filter((i) => !map.has(i));
+    if (missing.length === 0) return;
+    getPriorBests(missing, workoutId)
+      .then((loaded) => {
+        if (cancelled) return;
+        setState((prev) => ({ base, map: new Map([...(prev.base === base ? prev.map : []), ...loaded]) }));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workoutId, base, key]);
+  return map;
+}
+
+const EMPTY_BESTS = new Map<string, Map<PrKind, number>>();

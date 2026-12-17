@@ -1,10 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { router, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { showAlert } from '@/components/dialog';
+import { KeyboardAvoidingRoot, KeyboardAwareScrollView } from '@/components/keyboard';
+import { ReorderSheet } from '@/components/ReorderSheet';
 import { useActionSheet } from '@/components/routines/ActionSheet';
 import { RoutineExerciseEditor } from '@/components/routines/RoutineExerciseEditor';
 import { Button, EmptyState, HeaderButton, Loading, TextField } from '@/components/ui';
@@ -17,7 +20,6 @@ import {
   draftsEqual,
   isLinkedWithNext,
   linkWithNext,
-  moveItem,
   normalizeSupersets,
   removeFromSuperset,
   supersetColorIndex,
@@ -92,6 +94,7 @@ function RoutineEditor({
   const [nameError, setNameError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [finished, setFinished] = useState(false);
+  const [reorderOpen, setReorderOpen] = useState(false);
 
   const dirty = !draftsEqual(draft, initial);
   usePreventRemove(dirty && !finished, ({ repeat }) => {
@@ -115,9 +118,19 @@ function RoutineEditor({
       updateExercises((list) => list.map((e) => (e.id === id ? fn(e) : e))),
     [updateExercises],
   );
-  const onMove = useCallback(
-    (index: number, delta: -1 | 1) =>
-      updateExercises((list) => normalizeSupersets(moveItem(list, index, index + delta), newId)),
+  const onOpenReorder = useCallback(() => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    setReorderOpen(true);
+  }, []);
+  const onReorder = useCallback(
+    (ids: string[]) =>
+      updateExercises((list) => {
+        const byId = new Map(list.map((e) => [e.id, e]));
+        const moved = ids.flatMap((id) => byId.get(id) ?? []);
+        // Keep anything the drag didn't know about (shouldn't happen) at the end.
+        const rest = list.filter((e) => !ids.includes(e.id));
+        return normalizeSupersets([...moved, ...rest], newId);
+      }),
     [updateExercises],
   );
   const onLinkNext = useCallback(
@@ -195,6 +208,20 @@ function RoutineEditor({
   };
 
   const colors = useMemo(() => supersetColorIndex(draft.exercises), [draft.exercises]);
+  const reorderItems = useMemo(
+    () =>
+      draft.exercises.map((e) => {
+        const info = exerciseInfo.get(e.exerciseId);
+        return {
+          id: e.id,
+          title: info?.name ?? 'Unknown exercise',
+          subtitle: `${e.sets.length} ${e.sets.length === 1 ? 'set' : 'sets'}${e.supersetGroup != null ? ' · Superset' : ''}`,
+          exerciseId: e.exerciseId,
+          color: e.supersetGroup != null ? t.colors.chart[(colors.get(e.supersetGroup) ?? 0) % t.colors.chart.length] : null,
+        };
+      }),
+    [draft.exercises, exerciseInfo, colors, t.colors.chart],
+  );
 
   const header = (
     <Stack.Screen
@@ -208,12 +235,9 @@ function RoutineEditor({
 
   const list = draft.exercises;
   return (
-    <View style={{ flex: 1, backgroundColor: t.colors.background }}>
+    <KeyboardAvoidingRoot style={{ backgroundColor: t.colors.background }}>
       {header}
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        automaticallyAdjustKeyboardInsets
+      <KeyboardAwareScrollView
         contentContainerStyle={{ padding: t.spacing(4), paddingBottom: insets.bottom + t.spacing(12), gap: t.spacing(3) }}
       >
         <TextField
@@ -264,7 +288,7 @@ function RoutineEditor({
                     newId={newId}
                     showSheet={sheet.show}
                     onChange={onChange}
-                    onMove={onMove}
+                    onOpenReorder={onOpenReorder}
                     onLinkNext={onLinkNext}
                     onUnlink={onUnlink}
                     onReplace={onReplace}
@@ -287,8 +311,14 @@ function RoutineEditor({
         )}
 
         <Button title="Add Exercises" icon="add" size="lg" onPress={addExercises} />
-      </ScrollView>
+      </KeyboardAwareScrollView>
       {sheet.element}
-    </View>
+      <ReorderSheet
+        visible={reorderOpen}
+        items={reorderItems}
+        onReorder={onReorder}
+        onClose={() => setReorderOpen(false)}
+      />
+    </KeyboardAvoidingRoot>
   );
 }

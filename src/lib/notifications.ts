@@ -50,13 +50,37 @@ export function ensureNotificationsReady(): Promise<boolean> {
   return configured;
 }
 
-/** Schedules the "Rest complete" notification. Returns its id, or null if not possible. */
-export async function scheduleRestNotification(seconds: number): Promise<string | null> {
-  if (seconds < 1) return null;
-  const ok = await ensureNotificationsReady();
-  if (!ok) return null;
-  try {
-    return await Notifications.scheduleNotificationAsync({
+/**
+ * The rest notification always uses this identifier, so there is at most one, scheduling a new one
+ * replaces the old, and it can be dismissed without tracking ids.
+ */
+const REST_NOTIFICATION_ID = 'rest-timer';
+
+/**
+ * Notification calls are async; run them strictly in order so a cancel can never overtake the
+ * schedule it is meant to undo (or cancel a newer one).
+ */
+let queue: Promise<unknown> = Promise.resolve();
+function enqueue(op: () => Promise<unknown>): void {
+  queue = queue.then(op).catch(() => {});
+}
+
+async function cancelAndDismiss() {
+  await Notifications.cancelScheduledNotificationAsync(REST_NOTIFICATION_ID).catch(() => {});
+  await Notifications.dismissNotificationAsync(REST_NOTIFICATION_ID).catch(() => {});
+}
+
+/**
+ * Schedules the "Rest complete" notification, replacing any pending or delivered one. Does nothing
+ * if notifications aren't allowed.
+ */
+export function scheduleRestNotification(seconds: number): void {
+  enqueue(async () => {
+    await cancelAndDismiss();
+    if (seconds < 1) return;
+    if (!(await ensureNotificationsReady())) return;
+    await Notifications.scheduleNotificationAsync({
+      identifier: REST_NOTIFICATION_ID,
       content: { title: 'Rest complete', body: 'Time for your next set.', sound: 'default' },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
@@ -64,16 +88,15 @@ export async function scheduleRestNotification(seconds: number): Promise<string 
         channelId: REST_CHANNEL_ID,
       },
     });
-  } catch {
-    return null;
-  }
+  });
 }
 
-export async function cancelRestNotification(id: string | null | undefined): Promise<void> {
-  if (!id) return;
-  try {
-    await Notifications.cancelScheduledNotificationAsync(id);
-  } catch {
-    // already fired or never existed
-  }
+/** Cancels a pending rest notification and removes a delivered one from the notification shade. */
+export function cancelRestNotification(): void {
+  enqueue(cancelAndDismiss);
+}
+
+/** Removes a delivered rest notification from the shade (a pending one stays scheduled). */
+export function dismissRestNotification(): void {
+  enqueue(() => Notifications.dismissNotificationAsync(REST_NOTIFICATION_ID));
 }

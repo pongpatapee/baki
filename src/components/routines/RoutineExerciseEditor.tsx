@@ -38,7 +38,8 @@ export interface RoutineExerciseEditorProps {
   newId: () => string;
   showSheet: (req: SheetRequest) => void;
   onChange: (id: string, fn: (e: DraftExercise) => DraftExercise) => void;
-  onMove: (index: number, delta: -1 | 1) => void;
+  /** Opens drag-to-reorder for the routine's exercises. */
+  onOpenReorder: () => void;
   onLinkNext: (index: number) => void;
   onUnlink: (index: number) => void;
   onReplace: (index: number) => void;
@@ -66,9 +67,8 @@ export const RoutineExerciseEditor = memo(function RoutineExerciseEditor(p: Rout
     p.showSheet({
       title: exercise?.name ?? 'Exercise',
       options: [
-        ...(p.index > 0 ? [{ label: 'Move Up', icon: 'arrow-up' as const, onPress: () => p.onMove(p.index, -1) }] : []),
-        ...(p.index < p.count - 1
-          ? [{ label: 'Move Down', icon: 'arrow-down' as const, onPress: () => p.onMove(p.index, 1) }]
+        ...(p.count > 1
+          ? [{ label: 'Reorder Exercises', icon: 'swap-vertical' as const, onPress: p.onOpenReorder }]
           : []),
         ...(p.index < p.count - 1 && !p.linkedWithNext
           ? [{ label: 'Superset with Next Exercise', icon: 'link' as const, onPress: () => p.onLinkNext(p.index) }]
@@ -109,7 +109,13 @@ export const RoutineExerciseEditor = memo(function RoutineExerciseEditor(p: Rout
       <View style={{ padding: t.spacing(3), paddingLeft: t.spacing(4), gap: t.spacing(2.5) }}>
         <Row gap={3}>
           <ExerciseAvatar name={exercise?.name ?? '?'} exerciseId={exercise?.id} size={36} />
-          <View style={{ flex: 1 }}>
+          {/* Long-press the name to reorder, like in a workout. */}
+          <Pressable
+            style={{ flex: 1 }}
+            onLongPress={p.count > 1 ? p.onOpenReorder : undefined}
+            delayLongPress={300}
+            accessibilityHint={p.count > 1 ? 'Hold to reorder exercises' : undefined}
+          >
             <Text weight="600" color={t.colors.primary} numberOfLines={2}>
               {exercise?.name ?? 'Unknown exercise'}
             </Text>
@@ -118,7 +124,7 @@ export const RoutineExerciseEditor = memo(function RoutineExerciseEditor(p: Rout
                 SUPERSET
               </Text>
             ) : null}
-          </View>
+          </Pressable>
           <IconButton icon="ellipsis-horizontal" accessibilityLabel="Exercise options" onPress={openMenu} />
         </Row>
 

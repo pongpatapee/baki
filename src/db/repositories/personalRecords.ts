@@ -3,7 +3,7 @@
  * Rebuilds diff against the existing rows: unchanged records keep their id, stale ones are
  * soft-deleted, new ones inserted (no hard deletes, so it stays sync-friendly).
  */
-import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, max, ne, or } from 'drizzle-orm';
 
 import { computePrProgression, type PrEvent, type PrSetInput } from '@/domain/prs';
 import type { ExerciseType, PrKind } from '@/domain/types';
@@ -227,4 +227,39 @@ export function recentRecordsQuery(limit = 20) {
     .where(isNull(personalRecords.deletedAt))
     .orderBy(desc(personalRecords.achievedAt))
     .limit(limit);
+}
+
+/**
+ * Best value per PR kind for each exercise, over workouts that started before `workoutId` (the
+ * baseline a workout's live PRs are measured against). Records are a running maximum, so the best
+ * record of the earlier workouts is the best value they reached.
+ */
+export async function getPriorBests(
+  exerciseIds: readonly string[],
+  workoutId: string,
+): Promise<Map<string, Map<PrKind, number>>> {
+  const out = new Map<string, Map<PrKind, number>>();
+  for (const id of exerciseIds) out.set(id, new Map());
+  const current = await db.select({ startedAt: workouts.startedAt }).from(workouts).where(eq(workouts.id, workoutId));
+  const startedAt = current[0]?.startedAt;
+  if (startedAt == null || exerciseIds.length === 0) return out;
+  for (const ids of chunk(exerciseIds, 500)) {
+    const rows = await db
+      .select({ exerciseId: personalRecords.exerciseId, kind: personalRecords.kind, value: max(personalRecords.value) })
+      .from(personalRecords)
+      .innerJoin(workouts, eq(personalRecords.workoutId, workouts.id))
+      .where(
+        and(
+          inArray(personalRecords.exerciseId, ids),
+          isNull(personalRecords.deletedAt),
+          isNull(workouts.deletedAt),
+          ne(workouts.id, workoutId),
+          // Same order as the PR rebuild: by start time, then id.
+          or(lt(workouts.startedAt, startedAt), and(eq(workouts.startedAt, startedAt), lt(workouts.id, workoutId))),
+        ),
+      )
+      .groupBy(personalRecords.exerciseId, personalRecords.kind);
+    for (const r of rows) if (r.value != null) out.get(r.exerciseId)?.set(r.kind, r.value);
+  }
+  return out;
 }

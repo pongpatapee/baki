@@ -1,6 +1,7 @@
 /**
- * Anatomy illustrations for muscle groups: a front and a back figure side by side, every muscle
- * drawn as its own region with thin separating lines, and the selected group filled with an accent.
+ * Anatomy illustrations for muscle groups: one figure (front or back, whichever shows the muscle
+ * best), zoomed in on the selected group, every muscle drawn as its own region with thin separating
+ * lines, and the selected group filled with an accent.
  *
  * Pure string building (no React Native), so it is unit-testable and previewable in Node. Shapes are
  * authored for the figure's right half (viewer's left, x 0-50 of a 100 x 220 box) and mirrored.
@@ -85,14 +86,20 @@ export interface MuscleColors {
 
 const MIRROR = 'matrix(-1 0 0 1 100 0)';
 
-function figure(half: Region[], detail: string, selected: (g: MuscleKey | null) => boolean, c: MuscleColors): string {
+function figure(
+  half: Region[],
+  detail: string,
+  selected: (g: MuscleKey | null) => boolean,
+  c: MuscleColors,
+  stroke: number,
+): string {
   const paths = half
     .map((r) => `<path d="${r.d}" fill="${selected(r.group) ? c.highlight : c.body}"/>`)
     .join('');
-  const lines = `<path d="${detail}" fill="none" stroke="${c.line}" stroke-width="0.8" stroke-linecap="round"/>`;
+  const lines = `<path d="${detail}" fill="none" stroke="${c.line}" stroke-width="${stroke * 0.8}" stroke-linecap="round"/>`;
   // Region outlines in the line colour draw the separations between muscles.
   return (
-    `<g stroke="${c.line}" stroke-width="1" stroke-linejoin="round">` +
+    `<g stroke="${c.line}" stroke-width="${stroke}" stroke-linejoin="round">` +
     `<path d="${HEAD}" fill="${c.body}"/>` +
     `<g>${paths}</g><g transform="${MIRROR}">${paths}</g>` +
     `</g>` +
@@ -105,16 +112,74 @@ export const MAPPED_MUSCLES: ReadonlySet<MuscleKey> = new Set(
   [...FRONT_HALF, ...BACK_HALF].flatMap((r) => (r.group ? [r.group] : [])),
 );
 
+/** Groups drawn on the back figure; everything else is shown from the front. */
+const BACK_VIEW: ReadonlySet<MuscleKey> = new Set([
+  'traps',
+  'triceps',
+  'upper_back',
+  'lats',
+  'lower_back',
+  'glutes',
+  'hamstrings',
+  'calves',
+]);
+
+/** The figure's extent: x 0-100, y 0-210 (head top to feet). */
+const FIGURE = { top: 0, bottom: 210, left: 0, right: 100 };
+/** Smallest crop, so small muscles keep enough of the body around them to be recognisable. */
+const MIN_CROP = 64;
+const CROP_PADDING = 13;
+/** `null` / `full_body`: head to mid-thigh, which stays readable at thumbnail size. */
+const WHOLE_CROP = { x: -22, y: -2, size: 144 };
+
+/** Bounding box of paths made only of absolute M/L/C/Z commands (all coordinates are x y pairs). */
+function bounds(ds: string[]): { minX: number; maxX: number; minY: number; maxY: number } {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const d of ds) {
+    const nums = d.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [];
+    for (let i = 0; i + 1 < nums.length; i += 2) {
+      minX = Math.min(minX, nums[i]!);
+      maxX = Math.max(maxX, nums[i]!);
+      minY = Math.min(minY, nums[i + 1]!);
+      maxY = Math.max(maxY, nums[i + 1]!);
+    }
+  }
+  return { minX, maxX, minY, maxY };
+}
+
+/** A square viewBox around `group` on a figure, centred on the body's midline. */
+function cropFor(half: Region[], group: MuscleKey): { x: number; y: number; size: number } {
+  const b = bounds(half.filter((r) => r.group === group).map((r) => r.d));
+  // Regions are drawn on one half and mirrored, so the crop spans both sides of the midline (x = 50).
+  const halfWidth = 50 - b.minX + CROP_PADDING;
+  const height = b.maxY - b.minY + 2 * CROP_PADDING;
+  const size = Math.min(FIGURE.bottom - FIGURE.top, Math.max(MIN_CROP, 2 * halfWidth, height));
+  const cy = (b.minY + b.maxY) / 2;
+  const y = Math.min(Math.max(FIGURE.top, cy - size / 2), FIGURE.bottom - size);
+  return { x: 50 - size / 2, y, size };
+}
+
 /**
- * SVG for a muscle group: front figure on the left, back figure on the right (220 x 220 box).
- * `full_body` highlights everything; null and groups without a region (cardio, other) highlight nothing.
+ * SVG for a muscle group in a square viewBox: one figure, zoomed in on the group. `null` and
+ * `full_body` show the front figure's upper body (`full_body` with everything highlighted); groups without
+ * a region (cardio, other) highlight nothing.
  */
 export function muscleSvg(muscle: MuscleKey | null, colors: MuscleColors): string {
   const selected = (g: MuscleKey | null) => muscle === 'full_body' || (g != null && g === muscle);
+  const back = muscle != null && BACK_VIEW.has(muscle);
+  const half = back ? BACK_HALF : FRONT_HALF;
+  const detail = back ? BACK_DETAIL : FRONT_DETAIL;
+  const whole = muscle == null || muscle === 'full_body' || !MAPPED_MUSCLES.has(muscle);
+  const box = whole ? WHOLE_CROP : cropFor(half, muscle);
+  // Keep the separating lines about the same on-screen width at every zoom level.
+  const stroke = Math.max(0.6, box.size / 110);
+  const r = (n: number) => Math.round(n * 100) / 100;
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220">` +
-    `<g transform="translate(4 4)">${figure(FRONT_HALF, FRONT_DETAIL, selected, colors)}</g>` +
-    `<g transform="translate(116 4)">${figure(BACK_HALF, BACK_DETAIL, selected, colors)}</g>` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${r(box.x)} ${r(box.y)} ${r(box.size)} ${r(box.size)}">` +
+    figure(half, detail, selected, colors, r(stroke)) +
     `</svg>`
   );
 }

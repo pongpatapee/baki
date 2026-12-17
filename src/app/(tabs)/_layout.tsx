@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { BottomTabBar, Tabs } from 'expo-router/js-tabs';
+import { BottomTabBar, Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { View } from 'react-native';
 
 import { ActiveWorkoutBar } from '@/components/ActiveWorkoutBar';
+import { useKeyboardVisible } from '@/components/keyboard';
 import type { IconName } from '@/components/ui';
 import { useTheme } from '@/theme/AppProviders';
 
@@ -30,12 +31,7 @@ export default function TabLayout() {
           tabBarActiveTintColor: t.colors.primary,
           tabBarInactiveTintColor: t.colors.textFaint,
         }}
-        tabBar={(props) => (
-          <View>
-            <ActiveWorkoutBar />
-            <BottomTabBar {...props} />
-          </View>
-        )}
+        tabBar={(props) => <TabBar {...props} />}
       >
         {TABS.map((tab) => (
           <Tabs.Screen
@@ -50,6 +46,21 @@ export default function TabLayout() {
           />
         ))}
       </Tabs>
+    </View>
+  );
+}
+
+/**
+ * The tab bar (with the active-workout bar above it). Hidden while the keyboard is open, so the
+ * screen reaches the bottom edge and its keyboard avoidance (`@/components/keyboard`) lines up.
+ */
+function TabBar(props: BottomTabBarProps) {
+  const keyboardVisible = useKeyboardVisible();
+  if (keyboardVisible) return null;
+  return (
+    <View>
+      <ActiveWorkoutBar />
+      <BottomTabBar {...props} />
     </View>
   );
 }
